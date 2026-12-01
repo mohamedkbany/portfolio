@@ -27,12 +27,18 @@ export function setTrackingOptOut(on) {
   } catch (e) {}
 }
 
+let memVisitorId = null;
 export function visitorId() {
-  let id = localStorage.getItem("mk_visitor_id");
-  if (!id) {
-    id = "v_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
-    localStorage.setItem("mk_visitor_id", id);
-  }
+  // Cached in memory first: some in-app browsers do not persist storage, which
+  // used to hand out a new id on every event (one visit counted as two people).
+  if (memVisitorId) return memVisitorId;
+  let id = null;
+  try { id = localStorage.getItem("mk_visitor_id"); } catch (e) {}
+  if (!id) { try { id = sessionStorage.getItem("mk_visitor_id"); } catch (e) {} }
+  if (!id) id = "v_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  try { localStorage.setItem("mk_visitor_id", id); } catch (e) {}
+  try { sessionStorage.setItem("mk_visitor_id", id); } catch (e) {}
+  memVisitorId = id;
   return id;
 }
 
@@ -68,24 +74,48 @@ export function trackMeasuredView(v, seconds, playbackId) {
   if (!trafficState().quarantined) notify("video_view", "Video viewed", `Measured playback: ${v.title || "video"}`, "▶", { videoId: v.id, title: v.title || "" });
 }
 
-// Country-level geo, resolved client-side right after a visit is logged and
-// merged into the visit's own document. Fire-and-forget: analytics never
-// blocks on this, and a failed lookup simply leaves the event without geo.
-async function attachGeo(ref) {
+// Device type and traffic source, read from the browser. No network needed.
+function deviceInfo() {
+  const ua = navigator.userAgent || "";
+  const touch = (navigator.maxTouchPoints || 0) > 1;
+  const device = /iPad|Tablet/i.test(ua) || (/Macintosh/.test(ua) && touch) ? "tablet" : /Mobi|iPhone|Android/i.test(ua) ? "mobile" : "desktop";
+  const os = /iPhone|iPad|iOS/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "other";
+  const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|TikTok|LinkedInApp|Snapchat|Telegram/i.test(ua) ? (ua.match(/Instagram|WhatsApp|TikTok|LinkedInApp|Snapchat|Telegram|FBAN|FBAV/i) || ["app"])[0].replace(/FBAN|FBAV/i, "Facebook") : "";
+  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "other";
+  return { device, os, browser, inApp, screenW: window.screen?.width || 0, lang: (navigator.language || "").slice(0, 12), tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; } })() };
+}
+function trafficSource() {
+  let host = "";
+  try { host = new URL(document.referrer).hostname.replace(/^www\./, ""); } catch (e) {}
+  if (host === window.location.hostname) host = "";
+  let utm = "";
+  try { utm = new URLSearchParams(window.location.search).get("utm_source") || ""; } catch (e) {}
+  return { referrer: host.slice(0, 80), source: (utm || host || "direct").slice(0, 80) };
+}
+
+// Country-level geo. Three free lookups, each with a 1.5 s limit. Resolved
+// BEFORE the visit is written so country goes into the same create call (the
+// old code tried a second update write, which the database rules can refuse).
+async function fetchJson(url, ms = 1500, text = false) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, { signal: c.signal }); return text ? await r.text() : await r.json(); } finally { clearTimeout(t); }
+}
+async function resolveGeo() {
   try {
-    let g = null;
-    try {
-      const j = await (await fetch("https://ipwho.is/")).json();
-      if (j && j.success !== false && j.country) g = { country: String(j.country), countryCode: String(j.country_code || ""), city: String(j.city || "") };
-    } catch (e) {}
-    if (!g) {
-      try {
-        const j = await (await fetch("https://ipapi.co/json/")).json();
-        if (j && j.country_name) g = { country: String(j.country_name), countryCode: String(j.country_code || ""), city: String(j.city || "") };
-      } catch (e) {}
-    }
-    if (g) await updateDoc(ref, g);
+    const j = await fetchJson("https://ipwho.is/");
+    if (j && j.success !== false && j.country) return { country: String(j.country), countryCode: String(j.country_code || ""), city: String(j.city || "") };
   } catch (e) {}
+  try {
+    const j = await fetchJson("https://ipapi.co/json/");
+    if (j && j.country_name) return { country: String(j.country_name), countryCode: String(j.country_code || ""), city: String(j.city || "") };
+  } catch (e) {}
+  try {
+    const t = await fetchJson("https://www.cloudflare.com/cdn-cgi/trace", 1500, true);
+    const m = /loc=([A-Z]{2})/.exec(t);
+    if (m) { let name = m[1]; try { name = new Intl.DisplayNames(["en"], { type: "region" }).of(m[1]) || m[1]; } catch (e) {} return { country: name, countryCode: m[1], city: "" }; }
+  } catch (e) {}
+  return {};
 }
 
 export function logEvent(type, extra = {}) {
@@ -98,8 +128,7 @@ export function logEvent(type, extra = {}) {
     ...trafficFields(),
     ...extra,
   });
-  if (type === "visit") p.then((ref) => attachGeo(ref)).catch(() => {});
-  else p.catch(() => {});
+  p.catch(() => {});
 }
 
 // Persist an admin Notifications entry for alert-worthy events. Written by the
@@ -126,8 +155,14 @@ export function trackVisit() {
   if (trackingDisabled()) return;
   if (sessionStorage.getItem("mk_visited")) return;
   sessionStorage.setItem("mk_visited", "1");
-  logEvent("visit");
-  notify("visit", "New visit", `New visit on ${window.location.pathname}`, "\u{1F441}");
+  const base = { ...deviceInfo(), ...trafficSource() };
+  // Wait at most ~1.5 s for the country so the visit is one single write.
+  resolveGeo().catch(() => ({})).then((geo) => {
+    if (trackingDisabled()) return;
+    logEvent("visit", { ...base, ...geo });
+    const where = geo.country ? ` \u00b7 ${geo.country}` : "";
+    notify("visit", "New visit", `New visit on ${window.location.pathname}${where} \u00b7 ${base.device}`, "\u{1F441}");
+  });
 }
 
 let hbStarted = false;
