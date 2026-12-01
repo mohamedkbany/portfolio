@@ -265,3 +265,23 @@ body {font-family:Arial,Helvetica,sans-serif;background:radial-gradient(ellipse 
 }
 
 .audit-gallery-contact{display:block;width:fit-content;max-width:calc(100% - 32px);margin:0 auto 30px;padding:13px 20px;border:1px solid #a64df1;border-radius:30px;background:#741ca6;color:white;text-decoration:none;text-align:center;font-weight:600;font-size:15px;}
+
+/* Admin Logos tab: own classes (the old row reused the public marquee class .logo-row, which made it oversized) */
+.logo-admin-row { display: grid; grid-template-columns: 26px 56px minmax(0, 1fr); grid-template-areas: "ord img name" ". stats stats" "btns btns btns"; gap: 8px 10px; align-items: center; padding: 10px 12px; background: var(--panel); }
+.lar-ord { grid-area: ord; color: var(--muted); font-size: 13px; text-align: center; }
+.lar-img { grid-area: img; width: 56px; height: 56px; object-fit: contain; background: #fff; border-radius: 8px; padding: 4px; }
+.lar-name { grid-area: name; min-width: 0; width: 100%; background: var(--bg); border: 1px solid var(--line); color: var(--text); padding: 10px 12px; border-radius: 8px; font-size: 15px; font-weight: 600; }
+.lar-stats { grid-area: stats; color: var(--muted); font-size: 13px; }
+.lar-stats b { color: var(--text); }
+.lar-btns { grid-area: btns; display: grid; grid-template-columns: 1.2fr 1.2fr .6fr .6fr 1fr; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.lar-btns .btn { padding: 9px 4px; font-size: 13px; text-align: center; border-radius: 10px; }
+@media (min-width: 900px) {
+  .logo-admin-row { grid-template-columns: 30px 56px minmax(160px, 1fr) auto auto; grid-template-areas: "ord img name stats btns"; }
+  .lar-btns { border-top: none; padding-top: 0; grid-template-columns: repeat(5, auto); }
+  .lar-btns .btn { padding: 9px 14px; }
+}
+
+/* Labeled WhatsApp button (all pages) */
+.wa-float { width: auto; height: 54px; padding: 0 20px 0 15px; border-radius: 30px; gap: 9px; }
+.wa-float .wa-label { font-size: 15px; font-weight: 700; line-height: 1; white-space: nowrap; }
+@media (max-width: 480px) { .wa-float { right: 14px; bottom: 14px; height: 50px; padding: 0 16px 0 12px; } .wa-float .wa-label { font-size: 14px; } }
