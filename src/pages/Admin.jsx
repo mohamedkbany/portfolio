@@ -237,14 +237,14 @@ function AnalyticsView({ events, videos, logos, cvViews, refreshedAt }) {
   const month = visits.filter((e) => dayKey(tsOf(e)).startsWith(monthKey)).length;
   const videoViews = videos.reduce((a, v) => a + (v.views || 0), 0);
   const brandOpens = logos.reduce((a, l) => a + (l.views || 0), 0);
-  const online = new Set(shown.filter((e) => now - tsOf(e) < 5 * 60000).map((e) => e.visitorId)).size;
+  const online = new Set(shown.filter((e) => now - tsOf(e) < 5 * 60000).map((e) => eventSession(e))).size;
   const diff = today - yesterday;
   const pct = yesterday ? Math.round((diff / yesterday) * 100) : (today ? 100 : 0);
 
   const feed = [...shown].sort((a, b) => tsOf(b) - tsOf(a)).slice(0, 25);
   const icon = { visit: "👁", video_play: "▶", brand_open: "🏢", cv_download: "📄", heartbeat: "💓" };
   const text = (e) => {
-    if (e.type === "visit") return `Visit on ${e.page || "/"}${e.country ? ` · ${e.country}` : ""}`;
+    if (e.type === "visit") return `Visit on ${e.page || "/"}${e.country ? ` · ${e.country}` : ""}${e.device ? ` · ${e.device}` : ""}${e.source && e.source !== "direct" ? ` · from ${e.source}` : ""}`;
     if (e.type === "video_view") return `Measured view: ${e.title || e.videoId}`;
     if (e.type === "video_open") return `Opened "${e.title || e.videoId}" (not a counted view)`;
     if (e.type === "video_play") return `Played "${e.title || e.videoId}" (${e.category || "?"} ${e.format || ""})`;
