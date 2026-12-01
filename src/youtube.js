@@ -22,3 +22,10 @@ export function embedUrl(url) {
   const id = ytId(url);
   return id ? `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&rel=0` : null;
 }
+
+// Smaller Cloudinary images: same picture, auto format/quality, capped width.
+// Only touches untransformed Cloudinary image URLs; anything else passes through.
+export function opt(url, w = 240) {
+  const m = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(v\d+\/.+)$/.exec(url || "");
+  return m ? `${m[1]}f_auto,q_auto,w_${w}/${m[2]}` : url;
+}
