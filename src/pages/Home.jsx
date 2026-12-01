@@ -8,8 +8,20 @@ import PlayerOverlay from "../PlayerOverlay";
 import { WA } from "../App";
 import { useOwner, OwnerBar, CardControls } from "../ownerTools";
 
+let cvArmedAt = 0;
 function downloadCv(e) {
   e.preventDefault();
+  // Two taps: the first one asks "tap again", so stray taps and link-following bots do not download or count.
+  const el = e.currentTarget, now = Date.now();
+  if (now - cvArmedAt > 5000) {
+    cvArmedAt = now;
+    el.dataset.orig = el.textContent;
+    el.textContent = document.documentElement.lang === "ar" ? "اضغط مرة أخرى للتحميل" : "Tap again to download";
+    setTimeout(() => { if (el.isConnected && el.dataset.orig) { el.textContent = el.dataset.orig; delete el.dataset.orig; } }, 5000);
+    return;
+  }
+  cvArmedAt = 0;
+  if (el.dataset.orig) { el.textContent = el.dataset.orig; delete el.dataset.orig; }
   trackCvDownload();
   const a = document.createElement("a");
   a.href = "/mohamed_kbany.pdf";
