@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { db, auth, ADMIN_EMAIL } from "../firebase";
 import { collection, getDocs, writeBatch, doc } from "firebase/firestore";
 import { trackVisit, trackCvDownload, trackLogoOpen, trackVideoPlay } from "../analytics";
-import { thumb, thumbFallback, ytId } from "../youtube";
+import { thumb, thumbFallback, ytId, opt } from "../youtube";
 import PlayerOverlay from "../PlayerOverlay";
 import { WA } from "../App";
 import { useOwner, OwnerBar, CardControls } from "../ownerTools";
@@ -90,7 +90,7 @@ export default function Home() {
         <p className="hint">{t("Explore projects and creative work for each brand.","استكشف الأعمال حسب العلامة التجارية")}</p>
         <div className="logo-row">
           {logos.concat(logos).map((l, i) => (
-            <button key={l.id + "-" + i} className="brand-card" aria-hidden={i >= logos.length} tabIndex={i >= logos.length ? -1 : 0} onClick={() => {setBrand(l); setPlaying(null); trackLogoOpen(l);}}><img src={l.logo} alt={l.name || "brand"} loading="lazy" /><span>▶</span></button>
+            <button key={l.id + "-" + i} className="brand-card" aria-hidden={i >= logos.length} tabIndex={i >= logos.length ? -1 : 0} onClick={() => {setBrand(l); setPlaying(null); trackLogoOpen(l);}}><img src={opt(l.logo, 240)} alt={l.name || "brand"} loading="lazy" /><span>▶</span></button>
           ))}
         </div>
       </section>
