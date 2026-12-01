@@ -521,16 +521,18 @@ function LogosManager({ logos, reload, setMsg, msg }) {
       <div className="admin-list">
         {logos.map((l, i) => (
           <div key={l.id} className="admin-block">
-            <div className="admin-row logo-row">
-              <span className="ord">{i + 1}</span>
-              <img src={l.logo} alt="" />
-              <input value={l.name ?? ""} onChange={(e) => reload({ ...l, name: e.target.value })} />
-              <span className="muted">{(l.videos || []).length} videos · 👁 {l.views || 0}</span>
-              <button className="btn" onClick={() => saveName(l)}>Save</button>
-              <button className="btn" onClick={() => (editId === l.id ? setEditId(null) : startEdit(l))}>Videos</button>
-              <button className="btn" onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
-              <button className="btn" onClick={() => move(i, 1)} disabled={i === logos.length - 1}>↓</button>
-              <button className="btn danger" onClick={() => remove(l)}>Delete</button>
+            <div className="logo-admin-row">
+              <span className="lar-ord">{i + 1}</span>
+              <img className="lar-img" src={l.logo} alt="" />
+              <input className="lar-name" value={l.name ?? ""} onChange={(e) => reload({ ...l, name: e.target.value })} />
+              <span className="lar-stats"><b>{(l.videos || []).length}</b> videos · 👁 <b>{l.views || 0}</b></span>
+              <div className="lar-btns">
+                <button className="btn" onClick={() => saveName(l)}>Save</button>
+                <button className="btn" onClick={() => (editId === l.id ? setEditId(null) : startEdit(l))}>Videos</button>
+                <button className="btn" onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
+                <button className="btn" onClick={() => move(i, 1)} disabled={i === logos.length - 1}>↓</button>
+                <button className="btn danger" onClick={() => remove(l)}>Delete</button>
+              </div>
             </div>
             {editId === l.id && (
               <div className="edit-vids">
