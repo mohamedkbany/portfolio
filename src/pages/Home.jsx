@@ -89,15 +89,8 @@ export default function Home() {
     }).catch(() => {});
   }, []);
 
-const SOCIALS = [
-  { key: "wa", label: "WhatsApp", value: "+20 102 551 0624", href: WA },
-  { key: "mail", label: "Email", value: "melkbany27@gmail.com", href: "mailto:melkbany27@gmail.com" },
-  { key: "ig", label: "Instagram", value: "@kmotion19", href: "https://www.instagram.com/kmotion19" },
-  { key: "be", label: "Behance", value: "behance.net/kmotion19", href: "https://www.behance.net/kmotion19" },
-  { key: "li", label: "LinkedIn", value: "Mohamed Elkbany", href: "https://www.linkedin.com/in/mohamed-elkbany-11b8ab283" },
-];
 
-const HOME_CSS_EXTRA = `.home-general .home-top{gap:20px;flex-wrap:wrap}.home-general .vid-wide{max-width:620px;margin:0 auto 20px;position:relative}.home-general .vid-thumb{position:relative;padding:0;display:block;width:100%;cursor:pointer}.home-general .vid-thumb-wide{aspect-ratio:16/9;border-radius:14px}.home-general .vid-thumb img{width:100%;height:100%;object-fit:cover;display:block}.home-general .vid-thumb .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;opacity:0;transition:opacity .15s}.home-general .vid-thumb:hover .play,.home-general .vid-thumb:focus-visible .play{opacity:1}.contact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.contact-item{border:1px solid #5b3a68;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;background:#1c0e26}.contact-item b{font-size:12px;letter-spacing:1px;color:#e0a6ef;text-transform:uppercase}.contact-item span{font-size:14px;color:#f2e8f7;word-break:break-word}.contact-item:hover{border-color:#d866df}@media(hover:none){.home-general .vid-thumb .play{opacity:1;width:30px;height:30px;font-size:10px}}@media(max-width:900px){.site-nav{order:3;width:100%;justify-content:center;gap:18px;font-size:11px;letter-spacing:1px;padding-bottom:6px}.home-general .home-top{gap:10px}.home-general .vid-strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.home-general .vid-wide{max-width:none}}`;
+const HOME_CSS_EXTRA = `.home-general .home-top{gap:20px;flex-wrap:wrap}.home-general .vid-wide{max-width:620px;margin:0 auto 20px;position:relative}.home-general .vid-thumb{position:relative;padding:0;display:block;width:100%;cursor:pointer}.home-general .vid-thumb-wide{aspect-ratio:16/9;border-radius:14px}.home-general .vid-thumb img{width:100%;height:100%;object-fit:cover;display:block}.home-general .vid-thumb .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;opacity:0;transition:opacity .15s}.home-general .vid-thumb:hover .play,.home-general .vid-thumb:focus-visible .play{opacity:1}.contact-grid{display:grid;grid-template-columns:1fr;gap:12px;max-width:420px;margin:0 auto}.contact-item{border:1px solid #5b3a68;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;background:#1c0e26}.contact-item b{font-size:12px;letter-spacing:1px;color:#e0a6ef;text-transform:uppercase}.contact-item span{font-size:14px;color:#f2e8f7;word-break:break-word}.contact-item:hover{border-color:#d866df}@media(hover:none){.home-general .vid-thumb .play{opacity:1;width:30px;height:30px;font-size:10px}}@media(max-width:900px){.site-nav{order:3;width:100%;justify-content:center;gap:18px;font-size:11px;letter-spacing:1px;padding-bottom:6px}.home-general .home-top{gap:10px}.home-general .vid-strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.home-general .vid-wide{max-width:none}}`;
 
   const [homePlaying, setHomePlaying] = useState(null);
 
@@ -199,9 +192,7 @@ const HOME_CSS_EXTRA = `.home-general .home-top{gap:20px;flex-wrap:wrap}.home-ge
         <p className="kicker">{t('CONTACT','تواصل')}</p>
         <h3>{t('Let’s work together','لنعمل معاً')}</h3>
         <div className="contact-grid">
-          {SOCIALS.map((s) => (
-            <a key={s.key} className="contact-item" href={s.href} target="_blank" rel="noreferrer"><b>{s.label}</b><span>{s.value}</span></a>
-          ))}
+          <a className="contact-item" href={WA} target="_blank" rel="noreferrer"><b>WhatsApp</b><span>+20 102 551 0624</span></a>
         </div>
       </section>
 
