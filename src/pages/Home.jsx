@@ -1,14 +1,47 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { db, auth, ADMIN_EMAIL } from "../firebase";
-import { collection, getDocs, writeBatch, doc } from "firebase/firestore";
+import { db, auth, ADMIN_EMAIL, CV_DOC } from "../firebase";
+import { collection, getDocs, getDoc, writeBatch, doc } from "firebase/firestore";
 import { trackVisit, trackCvDownload, trackLogoOpen, trackVideoPlay } from "../analytics";
 import { thumb, thumbFallback, ytId, opt } from "../youtube";
 import PlayerOverlay from "../PlayerOverlay";
 import { WA, SiteNav } from "../App";
 import { useOwner, OwnerBar, CardControls } from "../ownerTools";
 
+const CV_FALLBACK_URL = "/mohamed_kbany.pdf";
+const CV_FALLBACK_NAME = "Mohamed_Kbany_CV.pdf";
 let cvArmedAt = 0;
+let cvFilePromise = null;
+
+// The CV uploaded from the admin is stored in the Cv document. It is read on the
+// first tap only, so a visitor who never asks for the CV never downloads it.
+function loadStoredCv() {
+  if (!cvFilePromise) {
+    cvFilePromise = getDoc(doc(db, "Cv", CV_DOC))
+      .then((snap) => (snap.exists() ? snap.data() : null))
+      .catch(() => null);
+  }
+  return cvFilePromise;
+}
+
+function cvBlobUrl(cv) {
+  const bin = atob(cv.fileData);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([bytes], { type: cv.fileType || "application/pdf" }));
+}
+
+function saveStoredCv(cv) {
+  const url = cvBlobUrl(cv);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = cv.fileName || CV_FALLBACK_NAME;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 20000);
+}
+
 function downloadCv(e) {
   e.preventDefault();
   // Two taps: the first one asks "tap again", so stray taps and link-following bots do not download or count.
@@ -17,19 +50,23 @@ function downloadCv(e) {
     cvArmedAt = now;
     el.dataset.orig = el.textContent;
     el.textContent = document.documentElement.lang === "ar" ? "اضغط مرة أخرى للتحميل" : "Tap again to download";
+    loadStoredCv(); // fetch while he confirms, so the second tap is instant
     setTimeout(() => { if (el.isConnected && el.dataset.orig) { el.textContent = el.dataset.orig; delete el.dataset.orig; } }, 5000);
     return;
   }
   cvArmedAt = 0;
   if (el.dataset.orig) { el.textContent = el.dataset.orig; delete el.dataset.orig; }
   trackCvDownload();
-  const a = document.createElement("a");
-  a.href = "/mohamed_kbany.pdf";
-  a.download = "Mohamed_Kbany_CV.pdf";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => window.open("/mohamed_kbany.pdf", "_blank", "noopener"), 900);
+  loadStoredCv().then((cv) => {
+    if (cv && cv.fileData) { saveStoredCv(cv); return; }
+    const a = document.createElement("a");
+    a.href = CV_FALLBACK_URL;
+    a.download = CV_FALLBACK_NAME;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => window.open(CV_FALLBACK_URL, "_blank", "noopener"), 900);
+  });
 }
 
 const SERVICES = [
