@@ -45,6 +45,12 @@ export default function PlayerOverlay({ video, suggestions = [], onClose, onPick
       trackMeasuredView(video, watchRef.current, playbackId.current);
     }
   }
+  // Hide the floating WhatsApp button while the player is open so it never covers the player or the end panel.
+  useEffect(() => {
+    document.body.classList.add("player-open");
+    return () => document.body.classList.remove("player-open");
+  }, []);
+
   useEffect(() => {
     const hidden = () => { if (document.visibilityState !== "visible") playbackRef.current.playing = false; };
     document.addEventListener("visibilitychange", hidden);
