@@ -5,7 +5,7 @@ import { collection, getDocs, writeBatch, doc } from "firebase/firestore";
 import { trackVisit, trackCvDownload, trackLogoOpen, trackVideoPlay } from "../analytics";
 import { thumb, thumbFallback, ytId, opt } from "../youtube";
 import PlayerOverlay from "../PlayerOverlay";
-import { WA } from "../App";
+import { WA, SiteNav } from "../App";
 import { useOwner, OwnerBar, CardControls } from "../ownerTools";
 
 let cvArmedAt = 0;
@@ -46,7 +46,7 @@ const SECTOR_EXTRAS=[{"id": "sector-zahra-0", "title": "Zahrat Haneen - Huggies 
 const SECTOR_ORDER_KEYS={pharmacy:"pharmacyNov25",perfume:"perfumeNov25",ugc:"ugcNov25",sports:"sportsNov26",beauty:"beautyNov26"};
 function filterSector(all,key){const orderKey=SECTOR_ORDER_KEYS[key]||key;const savedExtras=all.find(v=>v.id==="iYtW71Ng8bgCHYkuX6s1")?.sectorExtraOrders?.[orderKey]||{};const pool=[...all,...SECTOR_EXTRAS.map(v=>({...v,sectorOrder:{[orderKey]:savedExtras[v.id]}}))];return (SECTOR_IDS[key]||[]).map((id,index)=>{const v=pool.find(v=>v.id===id);return v?{...v,_sectorIndex:index}:null;}).filter(Boolean).sort((a,b)=>(a.sectorOrder?.[orderKey]??a._sectorIndex)-(b.sectorOrder?.[orderKey]??b._sectorIndex)||a._sectorIndex-b._sectorIndex);}
 
-const HOME_CSS=`.home-general{max-width:1132px;margin:auto;color:#f7f0fa;padding:0 0 10px}.home-top{display:flex;justify-content:space-between;align-items:center;padding:30px 0 22px;border-bottom:1px solid #49324f}.home-name{font-size:16px;letter-spacing:3px}.lang-switch{font:inherit;font-size:12px;border:1px solid #684277;border-radius:24px;color:inherit;background:transparent;padding:11px 19px;cursor:pointer}.home-intro{display:grid;grid-template-columns:1.2fr 1fr;gap:70px;align-items:center;padding:48px 0}.intro-copy h1{font-size:43px;line-height:1.25;margin:0 0 23px}.intro-copy h1 span{color:#d866df}.intro-copy p{font-size:15px;line-height:1.9;color:#c0adc8}.intro-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}.intro-actions .btn{font-size:15px;border-radius:10px;padding:14px 20px}.intro-actions .primary{background:#a800e2}.industry-panel{border:1px solid #654072;border-radius:22px;background:linear-gradient(130deg,#2a1034,#170b22);padding:24px}.industry-panel small{color:#cfa5df;font-size:13px}.industry-panel h2{font-size:25px;margin:8px 0 18px}.industry-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.industry-grid button{font:inherit;font-size:14px;border:1px solid #593465;background:#27122f;border-radius:13px;color:white;min-height:51px;padding:8px;cursor:pointer}.industry-grid button:hover{border-color:#e37ef1}.home-divider{border-top:1px solid #573060;text-align:center;padding:26px 0 20px;font-size:14px;color:#d8b8e6;scroll-margin-top:20px}.home-general .brands{padding:0 0 12px}.home-general .brands .hint{font-weight:normal;color:#c0adc8}.home-general .brands{direction:ltr}.home-general .logo-row{direction:ltr;justify-content:flex-start}.home-general .brand-card img{width:83px;height:83px}.home-general .stats{margin:28px auto}.home-general .stats strong{font-size:29px}.home-general .stats span{font-size:11px}.home-general .services{padding:26px 0}.home-general .service-card img{height:auto;aspect-ratio:2.3}.home-general .service-card{border-radius:18px}.home-general .service-body{padding:18px}.home-general .service-body h4{font-size:21px}.home-general .service-body p{font-size:13px}.home-general .service-grid{direction:ltr}.home-general[dir=rtl] .service-body{direction:rtl;text-align:right}.home-general .selection{padding:28px 0}.home-general .vid-strip{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.home-footer{border-top:1px solid #573060;padding:28px 0;display:grid;grid-template-columns:1fr 1fr;gap:30px;color:#c0adc8;font-size:13px;line-height:2}.home-footer a{display:block}.home-footer .btn{display:inline-block;font-size:13px;margin-top:12px}.home-copy{grid-column:1/-1;text-align:center;font-size:11px}.sector-owner{padding:12px;border:1px solid #825891;border-radius:10px;margin:10px 0 20px}.order-buttons{display:flex;align-items:center;justify-content:center;gap:8px}.order-buttons button{width:auto;padding:5px 12px;font-size:20px}.sector-dialog .brand-videos>div>button{width:100%}.sector-dialog{width:95%;max-width:1000px}.sector-dialog .brand-videos p{font-size:12px;color:white;padding:10px 0}.sector-dialog .brand-videos button{border:1px solid #573060;border-radius:10px;overflow:hidden}.sector-dialog .brand-videos img{width:100%;aspect-ratio:9/16;object-fit:cover}button:focus-visible,a:focus-visible{outline:3px solid #efb7ff;outline-offset:4px}@media(max-width:1180px){.home-general{margin:0 5%}.home-intro{gap:40px}}@media(max-width:600px){.home-general{margin:0 18px}.home-top{padding:19px 0 22px}.home-name{font-size:11px;letter-spacing:1px}.lang-switch{padding:7px 12px;font-size:11px}.home-intro{display:flex;flex-direction:column;align-items:stretch;padding:24px 0 34px;gap:25px}.intro-copy h1{font-size:32px;margin:0 0 22px}.intro-copy p{font-size:13px}.intro-actions{margin-top:24px}.intro-actions .btn{font-size:12px;padding:13px 18px}.industry-panel{padding:18px;border-radius:20px}.industry-panel h2{font-size:22px}.industry-panel small{font-size:12px}.industry-grid{gap:8px}.industry-grid button{min-height:41px;font-size:11px;border-radius:12px}.home-divider{font-size:12px}.home-general .brand-card img{width:52px;height:52px}.home-general .stats{padding:0;margin:20px auto}.home-general .stats strong{font-size:24px}.home-general .stats span{font-size:10px}.home-general .services h3,.home-general .selection h3{font-size:22px}.home-general .service-body h4{font-size:18px}.home-general .vid-strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.home-general .hint{font-size:11px}.home-footer{font-size:11px;gap:20px}.home-copy{font-size:9px}.sector-dialog .brand-videos{grid-template-columns:1fr 1fr}}`;
+const HOME_CSS=`.home-general{max-width:1132px;margin:auto;color:#f7f0fa;padding:0 0 10px}.home-top{display:flex;justify-content:space-between;align-items:center;padding:30px 0 22px;border-bottom:1px solid #49324f}.home-name{font-size:16px;letter-spacing:3px}.lang-switch{font:inherit;font-size:12px;border:1px solid #684277;border-radius:24px;color:inherit;background:transparent;padding:11px 19px;cursor:pointer}.home-intro{display:grid;grid-template-columns:1.2fr 1fr;gap:70px;align-items:center;padding:48px 0}.intro-copy h1{font-size:43px;line-height:1.25;margin:0 0 23px}.intro-copy h1 span{color:#d866df}.intro-copy p{font-size:15px;line-height:1.9;color:#d3c4db}.intro-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}.intro-actions .btn{font-size:15px;border-radius:10px;padding:14px 20px}.intro-actions .primary{background:#a800e2}.industry-panel{border:1px solid #654072;border-radius:22px;background:linear-gradient(130deg,#2a1034,#170b22);padding:24px}.industry-panel small{color:#e8cdf4;font-size:13px}.industry-panel h2{font-size:25px;margin:8px 0 18px}.industry-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.industry-grid button{font:inherit;font-size:14px;border:1px solid #593465;background:#27122f;border-radius:13px;color:white;min-height:51px;padding:8px;cursor:pointer}.industry-grid button:hover{border-color:#e37ef1}.home-divider{border-top:1px solid #573060;text-align:center;padding:26px 0 20px;font-size:14px;color:#ecd6f5;scroll-margin-top:20px}.home-general .brands{padding:0 0 12px}.home-general .brands .hint{font-weight:normal;color:#dccde5}.home-general .brands{direction:ltr}.home-general .logo-row{direction:ltr;justify-content:flex-start}.home-general .brand-card img{width:83px;height:83px}.home-general .stats{margin:28px auto}.home-general .stats strong{font-size:29px}.home-general .stats span{font-size:11px}.home-general .services{padding:26px 0}.home-general .service-card img{height:auto;aspect-ratio:2.3}.home-general .service-card{border-radius:18px}.home-general .service-body{padding:18px}.home-general .service-body h4{font-size:21px}.home-general .service-body p{font-size:13px}.home-general .service-grid{direction:ltr}.home-general[dir=rtl] .service-body{direction:rtl;text-align:right}.home-general .selection{padding:28px 0}.home-general .vid-strip{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.home-footer{border-top:1px solid #573060;padding:28px 0;display:grid;grid-template-columns:1fr 1fr;gap:30px;color:#d3c4db;font-size:13px;line-height:2}.home-footer a{display:block}.home-footer .btn{display:inline-block;font-size:13px;margin-top:12px}.home-copy{grid-column:1/-1;text-align:center;font-size:11px}.sector-owner{padding:12px;border:1px solid #825891;border-radius:10px;margin:10px 0 20px}.order-buttons{display:flex;align-items:center;justify-content:center;gap:8px}.order-buttons button{width:auto;padding:5px 12px;font-size:20px}.sector-dialog .brand-videos>div>button{width:100%}.sector-dialog{width:95%;max-width:1000px}.sector-dialog .brand-videos p{font-size:12px;color:white;padding:10px 0}.sector-dialog .brand-videos button{border:1px solid #573060;border-radius:10px;overflow:hidden}.sector-dialog .brand-videos img{width:100%;aspect-ratio:9/16;object-fit:cover}button:focus-visible,a:focus-visible{outline:3px solid #efb7ff;outline-offset:4px}@media(max-width:1180px){.home-general{margin:0 5%}.home-intro{gap:40px}}@media(max-width:600px){.home-general{margin:0 18px}.home-top{padding:19px 0 22px}.home-name{font-size:11px;letter-spacing:1px}.lang-switch{padding:7px 12px;font-size:11px}.home-intro{display:flex;flex-direction:column;align-items:stretch;padding:24px 0 34px;gap:25px}.intro-copy h1{font-size:32px;margin:0 0 22px}.intro-copy p{font-size:13px}.intro-actions{margin-top:24px}.intro-actions .btn{font-size:12px;padding:13px 18px}.industry-panel{padding:18px;border-radius:20px}.industry-panel h2{font-size:22px}.industry-panel small{font-size:12px}.industry-grid{gap:8px}.industry-grid button{min-height:41px;font-size:11px;border-radius:12px}.home-divider{font-size:12px}.home-general .brand-card img{width:52px;height:52px}.home-general .stats{padding:0;margin:20px auto}.home-general .stats strong{font-size:24px}.home-general .stats span{font-size:10px}.home-general .services h3,.home-general .selection h3{font-size:22px}.home-general .service-body h4{font-size:18px}.home-general .vid-strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.home-general .hint{font-size:11px}.home-footer{font-size:11px;gap:20px}.home-copy{font-size:9px}.sector-dialog .brand-videos{grid-template-columns:1fr 1fr}}`;
 
 export default function Home() {
   const [lang, setLanguage] = useState(() => {try {const q=new URLSearchParams(location.search).get('lang');const saved=localStorage.getItem('mk_language');return ['ar','en'].includes(q)?q:['ar','en'].includes(saved)?saved:(navigator.languages||[navigator.language])[0].toLowerCase().startsWith('ar')?'ar':'en';}catch{return 'en';}});
@@ -62,7 +62,7 @@ export default function Home() {
 
   const t=(en,arabic)=>ar?arabic:en;
   function switchLanguage(){const l=ar?'en':'ar';setLanguage(l);try{localStorage.setItem('mk_language',l);const u=new URL(location.href);u.searchParams.set('lang',l);history.replaceState(null,'',u);}catch{}}
-  useEffect(()=>{document.documentElement.lang=lang;return()=>{document.documentElement.lang='en';};},[lang]);
+  useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=ar?'rtl':'ltr';try{window.dispatchEvent(new Event('mk-lang'));}catch{}return()=>{document.documentElement.lang='en';document.documentElement.dir='ltr';};},[lang]);
   const selectors=[['perfume','Perfume','العطور'],['pharmacy','Pharmacy','الصيدليات'],['beauty','Beauty','التجميل'],['sports','Sports','الرياضة'],['electronics','Electronics','الإلكترونيات'],['food','Food & drinks','الأكل والمشروبات'],['ugc','UGC','UGC']];
   const [homeVids, setHomeVids] = useState([]);
   const [homeBase, setHomeBase] = useState([]);
@@ -89,19 +89,57 @@ export default function Home() {
     }).catch(() => {});
   }, []);
 
+const SOCIALS = [
+  { key: "wa", label: "WhatsApp", value: "+20 102 551 0624", href: WA },
+  { key: "mail", label: "Email", value: "melkbany27@gmail.com", href: "mailto:melkbany27@gmail.com" },
+  { key: "ig", label: "Instagram", value: "@kmotion19", href: "https://www.instagram.com/kmotion19" },
+  { key: "be", label: "Behance", value: "behance.net/kmotion19", href: "https://www.behance.net/kmotion19" },
+  { key: "li", label: "LinkedIn", value: "Mohamed Elkbany", href: "https://www.linkedin.com/in/mohamed-elkbany-11b8ab283" },
+];
+
+const HOME_CSS_EXTRA = `.home-general .home-top{gap:20px;flex-wrap:wrap}.home-general .vid-wide{max-width:620px;margin:0 auto 20px;position:relative}.home-general .vid-thumb{position:relative;padding:0;display:block;width:100%;cursor:pointer}.home-general .vid-thumb-wide{aspect-ratio:16/9;border-radius:14px}.home-general .vid-thumb img{width:100%;height:100%;object-fit:cover;display:block}.home-general .vid-thumb .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;opacity:0;transition:opacity .15s}.home-general .vid-thumb:hover .play,.home-general .vid-thumb:focus-visible .play{opacity:1}.contact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.contact-item{border:1px solid #5b3a68;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;background:#1c0e26}.contact-item b{font-size:12px;letter-spacing:1px;color:#e0a6ef;text-transform:uppercase}.contact-item span{font-size:14px;color:#f2e8f7;word-break:break-word}.contact-item:hover{border-color:#d866df}@media(hover:none){.home-general .vid-thumb .play{opacity:1;width:30px;height:30px;font-size:10px}}@media(max-width:900px){.site-nav{order:3;width:100%;justify-content:center;gap:18px;font-size:11px;letter-spacing:1px;padding-bottom:6px}.home-general .home-top{gap:10px}.home-general .vid-strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.home-general .vid-wide{max-width:none}}`;
+
+  const [homePlaying, setHomePlaying] = useState(null);
+
+  function openHome(v) {
+    const target = library.find((x) => x.category !== "home" && (x.url === v.url || (ytId(x.url) && ytId(x.url) === ytId(v.url))));
+    const pickVid = target || v;
+    setHomePlaying(pickVid);
+    trackVideoPlay(pickVid);
+  }
+  function homeSuggestions(v) {
+    const pool = library.filter((x) => x.id !== v.id && x.category && x.category !== "home" && (!v.category || x.category === v.category));
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    return pool.slice(0, 3);
+  }
+  useEffect(() => {
+    const go = () => { const id = (location.hash || "").replace("#", ""); if (!id) return; const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
+    const timer = setTimeout(go, 150);
+    window.addEventListener("hashchange", go);
+    return () => { clearTimeout(timer); window.removeEventListener("hashchange", go); };
+  }, []);
+
+  const stripList = ownerMode ? homeBase : homeVids;
+  const wideCard = stripList.find((v) => ytId(v.url) === "po4fm-j5pt8");
+  const stripCards = stripList.filter((v) => v !== wideCard);
+  const ownerList = stripList.filter((x) => x.id !== "home-ad23-selfhost");
+  const controlsFor = (v) => (ownerMode && v.id !== "home-ad23-selfhost")
+    ? <CardControls list={ownerList} allVideos={allRaw} index={ownerList.findIndex((x) => x.id === v.id)} onChanged={loadHome} overlay />
+    : null;
+
   return (
     <>
-      <style>{HOME_CSS}</style>
+      <style>{HOME_CSS}{HOME_CSS_EXTRA}</style>
       <div className="home-general" dir={ar?'rtl':'ltr'}>
-      <header className="home-top"><Link to="/" className="home-name">MOHAMED KBANY</Link><button className="lang-switch" onClick={switchLanguage}>{ar?'English':'العربية'}</button></header>
+      <header className="home-top"><Link to="/" className="home-name">MOHAMED KBANY</Link><SiteNav ar={ar} /><button className="lang-switch" onClick={switchLanguage}>{ar?'English':'العربية'}</button></header>
       <section className="home-intro">
-        <div className="intro-copy"><h1>{t('Work that fits','شوف شغل')}<br/><span>{t('your industry.','يشبه مجالك.')}</span></h1><p>{t('Video ads, AI content and motion graphics.','إعلانات فيديو ومحتوى AI وموشن جرافيك.')}<br/>{t('Choose your industry. Find relevant work.','اختار مجال نشاطك، وبعدها طريقة التنفيذ.')}</p><div className="intro-actions"><a className="btn primary" href="#existing">{t('Explore work ↓','استكشف الأعمال ↓')}</a><a className="btn" href="/mohamed_kbany.pdf" onClick={downloadCv}>{t('Download CV','تحميل CV')}</a></div></div>
-        <div className="industry-panel"><small>{t('BROWSE BY INDUSTRY','تصفح حسب مجال نشاطك')}</small><h2>{t('What do you sell?','عميلك بيبيع إيه؟')}</h2><div className="industry-grid">{selectors.map(([key,en,arabic])=><button key={key} onClick={()=>{setSector(key);setSectorVideo(null);setDraftOrder(null);setOrderMsg('');}}>{ar?arabic:en}</button>)}</div></div>
+        <div className="intro-copy"><h1>{t('Work that fits','أعمال تناسب')}<br/><span>{t('your industry.','مجال عملك.')}</span></h1><p>{t('Video ads, AI content and motion graphics.','إعلانات فيديو ومحتوى بالذكاء الاصطناعي وموشن جرافيك.')}<br/>{t('Choose your industry. Find relevant work.','اختر مجال نشاطك، ثم اختر طريقة التنفيذ.')}</p><div className="intro-actions"><a className="btn primary" href="#existing">{t('Explore work ↓','استكشف الأعمال ↓')}</a><a className="btn" href="/mohamed_kbany.pdf" onClick={downloadCv}>{t('Download CV','تحميل CV')}</a></div></div>
+        <div className="industry-panel"><small>{t('BROWSE BY INDUSTRY','تصفح حسب مجال نشاطك')}</small><h2>{t('What do you sell?','ما مجال نشاطك؟')}</h2><div className="industry-grid">{selectors.map(([key,en,arabic])=><button key={key} onClick={()=>{setSector(key);setSectorVideo(null);setDraftOrder(null);setOrderMsg('');}}>{ar?arabic:en}</button>)}</div></div>
       </section><div className="home-divider" id="existing">{t('Explore my work','استكشف أعمالي')}</div>
       <section className="brands">
         <p className="hint">{t("Explore projects and creative work for each brand.","استكشف الأعمال حسب العلامة التجارية")}</p>
         <div className="logo-row">
-          {logos.concat(logos).map((l, i) => (
+          {logos.concat(logos, logos).map((l, i) => (
             <button key={l.id + "-" + i} className="brand-card" aria-hidden={i >= logos.length} tabIndex={i >= logos.length ? -1 : 0} onClick={() => {setBrand(l); setPlaying(null); trackLogoOpen(l);}}><img src={opt(l.logo, 240)} alt={l.name || "brand"} loading="lazy" /><span>▶</span></button>
           ))}
         </div>
@@ -112,10 +150,9 @@ export default function Home() {
           <div><strong>95%</strong><span>{t('Performance Rate','معدل الأداء')}</span></div>
           <div><strong>250+</strong><span>{t('Happy Clients','عميل سعيد')}</span></div>
         </div>
-      <section className="services">
+      <section className="services" id="services">
         <p className="kicker">{t('WHAT I DO','خدماتي')}</p>
-        <h3>{t('Services','أقسام الأعمال')}</h3>
-        <p className="hint">{t('HOVER TO PREVIEW','اختار القسم')}</p>
+        <h3>{t('Services','الخدمات')}</h3>
         <div className="service-grid">
           {SERVICES.map((s) => (
             <Link key={s.cat} to={`/works/${s.cat}`} className="service-card">
@@ -124,31 +161,55 @@ export default function Home() {
                 <span className="num">{s.n}</span>
                 <h4>{ar?SERVICE_AR[s.cat][0]:s.title}</h4>
                 <p>{ar?SERVICE_AR[s.cat][1]:s.desc}</p>
-                <span className="arrow">→</span>
+                <span className="arrow">{ar?'←':'→'}</span>
               </div>
             </Link>
           ))}
         </div>
       </section>
 
-      <section className="selection">
+      <section className="selection" id="work">
         <h3>{t('A Selection of My Work','مختارات من أعمالي')}</h3>
-        <p className="hint">{t('A glimpse into my creative work. Explore the full portfolio for more projects and collaborations.','لمحة من شغلي. استكشف البورتفوليو الكامل للمزيد من الأعمال.')}</p>
+        <p className="hint">{t('A glimpse into my creative work. Explore the full portfolio for more projects and collaborations.','لمحة من أعمالي. استكشف البورتفوليو الكامل للمزيد.')}</p>
         {ownerMode && <OwnerBar category="home" allVideos={allRaw} onChanged={loadHome} defaultType="short" />}
+        {wideCard && (
+          <div className="vid-wide">
+            <button className="vid-thumb vid-thumb-wide" onClick={() => openHome(wideCard)} aria-label={wideCard.title || "Play video"}>
+              {thumb(wideCard.url) && <img src={thumb(wideCard.url)} onError={thumbFallback} alt={wideCard.title || "video"} loading="lazy" />}
+              <span className="play">▶</span>
+            </button>
+            {controlsFor(wideCard)}
+          </div>
+        )}
         <div className="vid-strip">
-          {(ownerMode ? homeBase : homeVids).map((v, vi, ownerList) => { const linkEl = (
-            <Link key={v.id} to={(() => { const target = library.find(x => x.category !== "home" && (x.url === v.url || (ytId(x.url) && ytId(x.url) === ytId(v.url)))); return target ? `/works/${target.category}?project=${encodeURIComponent(target.id)}` : "/works"; })()} className="vid-thumb" style={ytId(v.url) === "po4fm-j5pt8" ? {gridColumn:"span 2",aspectRatio:"16/9",alignSelf:"center"} : undefined}>
-              {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt={v.title || "video"} loading="lazy" />}
-            </Link>); return ownerMode ? <div key={v.id} style={{ position: "relative" }}>{linkEl}{v.id === "home-ad23-selfhost" ? null : <CardControls list={ownerList.filter(x => x.id !== "home-ad23-selfhost")} allVideos={allRaw} index={ownerList.filter(x => x.id !== "home-ad23-selfhost").findIndex(x => x.id === v.id)} onChanged={loadHome} overlay />}</div> : linkEl; })}
+          {stripCards.map((v) => (
+            <div key={v.id} style={{ position: "relative" }}>
+              <button className="vid-thumb" onClick={() => openHome(v)} aria-label={v.title || "Play video"}>
+                {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt={v.title || "video"} loading="lazy" />}
+                <span className="play">▶</span>
+              </button>
+              {controlsFor(v)}
+            </div>
+          ))}
         </div>
-        <Link className="btn primary" to="/works">{t('CLICK TO VIEW MY WORKS','اضغط لمشاهدة الأعمال')}</Link>
+        <Link className="btn primary" to="/works">{t('CLICK TO VIEW MY WORKS','شاهد كل الأعمال')}</Link>
       </section>
 
+      <section className="home-contact" id="contact">
+        <p className="kicker">{t('CONTACT','تواصل')}</p>
+        <h3>{t('Let’s work together','لنعمل معاً')}</h3>
+        <div className="contact-grid">
+          {SOCIALS.map((s) => (
+            <a key={s.key} className="contact-item" href={s.href} target="_blank" rel="noreferrer"><b>{s.label}</b><span>{s.value}</span></a>
+          ))}
+        </div>
+      </section>
 
       <footer className="home-footer"><div><h4>{t('Quick Links','روابط سريعة')}</h4><Link to="/">{t('Home','الرئيسية')}</Link><Link to="/works">{t('Works','الأعمال')}</Link>{SERVICES.map(s=><Link key={s.cat} to={'/works/'+s.cat}>{ar?SERVICE_AR[s.cat][0]:s.title}</Link>)}</div><div><h4>{t('Get in Touch','تواصل معي')}</h4><p>{t('Available for freelance & collaborations','متاح للعمل الحر والتعاون')}</p><a className="btn" href={WA} target="_blank" rel="noreferrer">{t('Contact Me','تواصل معي')}</a></div><p className="home-copy">{t('© 2026 Mohamed Kbany. All rights reserved.','© 2026 محمد قباني. جميع الحقوق محفوظة.')}</p></footer>
       </div>
-      {sector && !sectorVideo && <div className="lightbox" onClick={()=>setSector(null)}><div className="lightbox-inner brand-dialog sector-dialog" dir={ar?'rtl':'ltr'} onClick={e=>e.stopPropagation()}><button className="close" aria-label={t('Close','إغلاق')} onClick={()=>setSector(null)}>✕</button><h3>{selectors.find(x=>x[0]===sector)?.[ar?2:1]}</h3><p className="hint">{t('Browse related work. Existing sections are unchanged.','أعمال مرتبطة بالمجال. الأقسام الأصلية زي ما هي.')}</p>{isOwner&&<div className="sector-owner"><p>{t('Owner only: use arrows to reorder this sector, then Save. Other sections keep their order.','لصاحب الموقع فقط: رتب بأسهم لفوق وتحت ثم احفظ. ترتيب الأقسام الأصلية لا يتغير.')}</p><button className="btn" disabled={savingOrder||!draftOrder} onClick={saveSectorOrder}>{savingOrder?t('Saving...','بيتحفظ...'):t('Save sector order','احفظ ترتيب المجال')}</button><p role="status">{orderMsg}</p></div>}<div className="brand-videos">{sectorItems.map((v,index)=><div key={v.id}><button onClick={()=>{setSectorVideo(v);trackVideoPlay(v);}}><img src={thumb(v.url)} onError={thumbFallback} alt={v.title}/><span>▶</span><p>{v.title}</p></button>{isOwner&&<div className="order-buttons"><span>{index+1}</span><button className="btn" disabled={index===0||savingOrder} onClick={()=>shiftSector(index,-1)} aria-label={t('Move up','حرك لفوق')}>↑</button><button className="btn" disabled={index===sectorItems.length-1||savingOrder} onClick={()=>shiftSector(index,1)} aria-label={t('Move down','حرك لتحت')}>↓</button></div>}</div>)}</div><Link className="btn" to="/works">{t('All works','كل الأعمال')}</Link></div></div>}
+      {sector && !sectorVideo && <div className="lightbox" onClick={()=>setSector(null)}><div className="lightbox-inner brand-dialog sector-dialog" dir={ar?'rtl':'ltr'} onClick={e=>e.stopPropagation()}><button className="close" aria-label={t('Close','إغلاق')} onClick={()=>setSector(null)}>✕</button><h3>{selectors.find(x=>x[0]===sector)?.[ar?2:1]}</h3>{isOwner&&<div className="sector-owner"><p>{t('Owner only: use arrows to reorder this sector, then Save. Other sections keep their order.','لصاحب الموقع فقط: رتّب بالأسهم ثم احفظ. ترتيب الأقسام الأصلية لا يتغير.')}</p><button className="btn" disabled={savingOrder||!draftOrder} onClick={saveSectorOrder}>{savingOrder?t('Saving...','جارٍ الحفظ...'):t('Save sector order','حفظ ترتيب المجال')}</button><p role="status">{orderMsg}</p></div>}<div className="brand-videos">{sectorItems.map((v,index)=><div key={v.id}><button onClick={()=>{setSectorVideo(v);trackVideoPlay(v);}}><img src={thumb(v.url)} onError={thumbFallback} alt={v.title}/><span>▶</span><p>{v.title}</p></button>{isOwner&&<div className="order-buttons"><span>{index+1}</span><button className="btn" disabled={index===0||savingOrder} onClick={()=>shiftSector(index,-1)} aria-label={t('Move up','حرك لفوق')}>↑</button><button className="btn" disabled={index===sectorItems.length-1||savingOrder} onClick={()=>shiftSector(index,1)} aria-label={t('Move down','حرك لتحت')}>↓</button></div>}</div>)}</div><Link className="btn" to="/works">{t('All works','كل الأعمال')}</Link></div></div>}
       {sectorVideo && <PlayerOverlay key={sectorVideo.id || sectorVideo.url} video={sectorVideo} suggestions={[]} onClose={()=>setSectorVideo(null)} onPick={v=>setSectorVideo(v)}/>}
+      {homePlaying && <PlayerOverlay key={homePlaying.id || homePlaying.url} video={homePlaying} suggestions={homeSuggestions(homePlaying)} onClose={()=>setHomePlaying(null)} onPick={v=>setHomePlaying(v)}/>}
       {brand && <div className="lightbox" onClick={()=>setBrand(null)}><div className="lightbox-inner brand-dialog" onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>setBrand(null)}>✕</button><h3>{brand.name}</h3>{playing ? <PlayerOverlay key={playing} video={{ url: playing, title: brand.name }} suggestions={(brand.videos || []).filter((u) => u !== playing).slice(0, 3).map((u) => ({ url: u, title: brand.name }))} onClose={() => setPlaying(null)} onPick={(v) => setPlaying(v.url)} /> : <div className="brand-videos">{(brand.videos || []).map((url,i)=><button key={i} onClick={()=>setPlaying(url)}><img src={thumb(url)} onError={thumbFallback} alt="Play project"/><span>▶</span></button>)}</div>}</div></div>}
     </>
   );
