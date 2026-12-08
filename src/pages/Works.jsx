@@ -61,7 +61,7 @@ export default function Works() {
   }
 
   function suggestionsFor(v) {
-    const pool = videos.filter((x) => x.id !== v.id && (x.category === "ai" || x.category === "motion"));
+    const pool = videos.filter((x) => x.id !== v.id && x.category === v.category);
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
