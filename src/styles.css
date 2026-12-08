@@ -376,3 +376,6 @@ html[dir="rtl"] .ended-msg-x { right: auto; left: 8px; }
   .ended-msg { max-width: none; }
   .ended-msg p { font-size: 14px; }
 }
+
+/* The floating WhatsApp button stays out of the way while the player is open */
+body.player-open .wa-float { display: none; }
