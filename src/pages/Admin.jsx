@@ -727,9 +727,15 @@ function CvManager({ cv, reload, msg, setMsg }) {
           <p className="muted">The site is serving the original file (mohamed_kbany.pdf) that came with the site.</p>
         )}
         <form className="add-form" onSubmit={save}>
-          <input type="file" accept="application/pdf,.pdf" onChange={(e) => { setFile(e.target.files[0] || null); setMsg(""); }} />
+          <label className="btn" style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+            {file ? "Choose a different PDF" : "Choose PDF"}
+            <input type="file" accept="application/pdf,.pdf" onChange={(e) => { setFile(e.target.files[0] || null); setMsg(""); }} style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }} />
+          </label>
           <button className="btn primary" type="submit" disabled={busy || !file}>{busy ? "Saving…" : stored ? "Replace CV" : "Upload CV"}</button>
         </form>
+        <p className="muted" style={{ margin: "8px 0 0", wordBreak: "break-word" }}>
+          {file ? file.name + " · " + Math.round(file.size / 1024) + " KB" : "No file chosen yet."}
+        </p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
           <button className="btn" type="button" onClick={preview} disabled={!stored}>Open current CV</button>
           <button className="btn danger" type="button" onClick={removeStored} disabled={!stored || busy}>Remove stored CV</button>
