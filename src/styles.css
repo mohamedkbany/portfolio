@@ -337,3 +337,17 @@ body {font-family:Arial,Helvetica,sans-serif;background:radial-gradient(ellipse 
 .logo-row { animation-name: kbmarquee3; animation-duration: 46s; }
 .brands:focus-within .logo-row { animation-play-state: paused; }
 @keyframes kbmarquee3 { from { transform: translateX(0); } to { transform: translateX(-33.3333%); } }
+
+/* 9. selection strip: vertical cards fill complete, centred rows (the 16:9 card has its own row) */
+@media (min-width: 901px) {
+  .home-general .vid-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+  .home-general .vid-strip > div { width: calc((100% - 60px) / 6); }
+}
+@media (max-width: 900px) {
+  .home-general .vid-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .home-general .vid-strip > div { width: calc((100% - 16px) / 3); }
+}
+
+/* 13. RTL: the arrow sits on the left so it never lands on the Arabic text */
+.home-general[dir=rtl] .service-body .arrow { right: auto; left: 18px; bottom: 14px; }
+.home-general[dir=rtl] .service-body { padding-bottom: 40px; }
