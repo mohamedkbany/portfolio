@@ -285,3 +285,55 @@ body {font-family:Arial,Helvetica,sans-serif;background:radial-gradient(ellipse 
 .wa-float { width: auto; height: 54px; padding: 0 20px 0 15px; border-radius: 30px; gap: 9px; }
 .wa-float .wa-label { font-size: 15px; font-weight: 700; line-height: 1; white-space: nowrap; }
 @media (max-width: 480px) { .wa-float { right: 14px; bottom: 14px; height: 50px; padding: 0 16px 0 12px; } .wa-float .wa-label { font-size: 14px; } }
+
+/* ---------- Dec 8 improvements pass ---------- */
+/* 12. readability: lift the faded greys */
+:root { --muted: #b6adc4; }
+.stats span { color: #c9bed4; }
+.hint { color: #c3b8ce; }
+.kicker { color: #e07bf2; }
+
+/* 5. top navigation (home + works pages) */
+.site-nav { display: flex; align-items: center; gap: 26px; font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase; }
+.site-nav a { color: #e2d3ea; white-space: nowrap; }
+.site-nav a:hover { color: #fff; }
+.works-top { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 8px; }
+
+/* 5b. section tabs on the works pages (they were hidden) */
+.category-links { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 0 auto 18px; }
+
+/* 6. load more + 7. loading skeleton instead of the empty-state flash */
+.gallery .card.skeleton { display: block; padding: 0; background: #1a0b25; border-color: #3a2743; pointer-events: none; overflow: hidden; }
+.card.skeleton .sk-img { display: block; width: 100%; aspect-ratio: 9/16; background: linear-gradient(100deg, #241430 30%, #331d42 50%, #241430 70%); background-size: 200% 100%; animation: skshine 1.2s linear infinite; }
+.card.skeleton .sk-line { display: block; height: 13px; margin: 10px 12px; border-radius: 6px; background: #2a1836; }
+.gallery:not(.shorts-gallery) .card.skeleton .sk-img { aspect-ratio: 16/10; }
+@keyframes skshine { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.load-more { display: block; margin: 26px auto 0; padding: 13px 26px; border-radius: 26px; font-weight: 700; }
+
+/* 10. play badge: small, on hover only (touch devices keep a small one) */
+.card .play { opacity: 0; top: 50%; background: rgba(0,0,0,.45); color: #fff; width: 44px; height: 44px; font-size: 15px; transition: opacity .15s; }
+.card:hover .play, .card:focus-visible .play { opacity: 1; }
+@media (hover: none) { .card .play { opacity: 1; width: 34px; height: 34px; font-size: 12px; background: rgba(0,0,0,.38); } }
+@media (max-width: 650px) { .card .play { width: 34px; height: 34px; font-size: 12px; } }
+
+/* 4. player header: the title and the close button each get their own space */
+.lightbox-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.lightbox-head .lightbox-title { margin: 0; padding: 0; font-size: 15px; line-height: 1.4; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.lightbox-head .close, .lightbox-head .fs-btn { position: static; top: auto; right: auto; width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.08); border: 1px solid #49324f; color: #fff; font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.lightbox-head .close:hover, .lightbox-head .fs-btn:hover { background: rgba(255,255,255,.2); }
+.player-shell:fullscreen .lightbox-head { width: min(1100px, 96vw); }
+.player-shell:fullscreen .lightbox-head .close, .player-shell:fullscreen .lightbox-head .fs-btn { position: static; top: auto; right: auto; }
+@media (max-width: 650px) { .lightbox-head { margin-bottom: 8px; } .lightbox-head .lightbox-title { font-size: 13px; } }
+
+/* 11. WhatsApp button: round icon on phones so it stops covering content */
+@media (max-width: 600px) {
+  .wa-float { width: 52px; height: 52px; padding: 0; border-radius: 50%; right: 12px; bottom: 12px; justify-content: center; }
+  .wa-float .wa-label { display: none; }
+  .wa-float svg { width: 26px; height: 26px; }
+}
+
+/* 8. logo marquee: three copies give a seamless loop on narrow screens, hover/focus pauses */
+.logo-row { animation-name: kbmarquee3; animation-duration: 46s; }
+.brands:focus-within .logo-row { animation-play-state: paused; }
+@keyframes kbmarquee3 { from { transform: translateX(0); } to { transform: translateX(-33.3333%); } }
