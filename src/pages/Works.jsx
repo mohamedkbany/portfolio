@@ -5,7 +5,7 @@ import { collection, getDocs } from "firebase/firestore";
 import { trackVisit, trackVideoPlay } from "../analytics";
 import { thumb, thumbFallback } from "../youtube";
 import PlayerOverlay from "../PlayerOverlay";
-import { WA } from "../App";
+import { WA, SiteNav } from "../App";
 import { useOwner, OwnerBar, CardControls } from "../ownerTools";
 
 const CATS = [
@@ -15,9 +15,13 @@ const CATS = [
   { key: "tv", label: "TV & Broadcast" },
 ];
 
+const PAGE_SIZE = 24;
+
 export default function Works() {
   const { cat = "ai" } = useParams();
   const [videos, setVideos] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [shown, setShown] = useState(PAGE_SIZE);
   const [playing, setPlaying] = useState(null);
   const [kind, setKind] = useState("short");
   const owner = useOwner();
@@ -26,18 +30,22 @@ export default function Works() {
   const formats = ["short", "long"].filter(type => videos.some(v => v.category === cat && (v.type || "short") === type));
   const activeKind = formats.includes(kind) ? kind : formats[0];
   const categoryVideos = videos.filter(v => v.category === cat);
+  const shownList = videos.filter(v => v.category === cat && (v.type || "short") === activeKind);
+  const visible = shownList.slice(0, shown);
   useEffect(() => {
     const selected = videos.find(v => v.id === search.get("project") && v.category === cat);
     if (selected) { setKind(selected.type || "short"); setPlaying(selected); trackVideoPlay(selected); }
   }, [videos, cat, search]);
+  useEffect(() => { setShown(PAGE_SIZE); }, [cat, activeKind]);
 
   function loadVideos() {
+    setLoading(true);
     return getDocs(collection(db, "videos")).then((s) => {
       const raw = s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((v) => !v.id.startsWith("_")).map(v => v.id === "OHkdV3yEbsNBHUsfCDXW" ? {...v,url:"https://res.cloudinary.com/m6ukdjvl/video/upload/v1795649072/1-virone-ad23.mp4"} : v);
       setAllRaw(raw);
       const all = raw.filter((v) => !v.deleted);
       setVideos(all.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => setLoading(false));
   }
   useEffect(() => {
     trackVisit();
@@ -62,24 +70,34 @@ export default function Works() {
   }
 
   return (
-    <section className="works"><Link to="/" className="back-btn">← Back</Link>
+    <section className="works">
+      <div className="works-top"><Link to="/" className="back-btn">← Back</Link><SiteNav /></div>
       <h3>{{ai:"AI Works",motion:"Motion Works",editing:"Editing Works",tv:"TV & Broadcast Works"}[cat]}</h3>
-      <div className="cat-tabs">{formats.map(type => <button key={type} className={activeKind===type?"tab active":"tab"} onClick={()=>setKind(type)}>{type === "short" ? "Short Videos" : "Long Videos"}</button>)}</div>
-      <a className="audit-gallery-contact" href={WA} target="_blank" rel="noreferrer">Discuss a similar project on WhatsApp ↗</a><div className="category-links">
+      <div className="category-links">
         {CATS.map((c) => (
           <Link key={c.key} to={`/works/${c.key}`} className={c.key === cat ? "tab active" : "tab"}>{c.label}</Link>
         ))}
       </div>
+      <div className="cat-tabs">{formats.map(type => <button key={type} className={activeKind===type?"tab active":"tab"} onClick={()=>setKind(type)}>{type === "short" ? "Short Videos" : "Long Videos"}</button>)}</div>
+      <a className="audit-gallery-contact" href={WA} target="_blank" rel="noreferrer">Discuss a similar project on WhatsApp ↗</a>
       {owner && <OwnerBar category={cat} allVideos={allRaw} onChanged={loadVideos} defaultType={activeKind || "short"} />}
       <div className={activeKind==="short"?"gallery shorts-gallery":"gallery"}>
-        {(() => { const shownList = videos.filter(v=>v.category===cat && (v.type||"short")===activeKind); return shownList.map((v, i) => { const cardEl = (
+        {loading && Array.from({ length: 8 }).map((_, i) => (
+          <div key={"sk" + i} className="card skeleton" aria-hidden="true"><span className="sk-img" /><span className="sk-line" /></div>
+        ))}
+        {!loading && visible.map((v, i) => { const cardEl = (
           <button key={v.id} className="card" onClick={() => open(v)}>
             {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt={v.title || "video"} loading="lazy" />}
             <span className="play">▶</span>
             {v.title && <span className="card-title">{v.title}</span>}
-          </button>); return owner ? <div key={v.id} style={{ position: "relative" }}>{cardEl}<CardControls list={shownList} allVideos={allRaw} index={i} onChanged={loadVideos} /></div> : cardEl; }); })()}
-        {categoryVideos.length === 0 && <p className="hint">No videos in this category yet.</p>}
+          </button>); return owner ? <div key={v.id} style={{ position: "relative" }}>{cardEl}<CardControls list={shownList} allVideos={allRaw} index={i} onChanged={loadVideos} /></div> : cardEl; })}
+        {!loading && categoryVideos.length === 0 && <p className="hint">No videos in this category yet.</p>}
       </div>
+      {!loading && shownList.length > shown && (
+        <button className="btn load-more" onClick={() => setShown((n) => n + PAGE_SIZE)}>
+          Load more ({shownList.length - shown} left)
+        </button>
+      )}
 
       {playing && (
         <PlayerOverlay
