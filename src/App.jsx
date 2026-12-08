@@ -11,6 +11,18 @@ import { trackCvDownload, startHeartbeat, startSessionClock, setTrackingOptOut }
 
 const WA = "https://wa.me/201025510624?text=Hello!%20I'm%20interested%20in%20professional%20video%20editing%20services.";
 
+// Top navigation shared by the home page and the works pages.
+// Hash links land on the home sections; the home page scrolls to them on arrival.
+export function SiteNav({ ar = false }) {
+  return (
+    <nav className="site-nav" aria-label={ar ? "التنقل في الموقع" : "Site"}>
+      <Link to="/works">{ar ? "الأعمال" : "Work"}</Link>
+      <Link to="/#services">{ar ? "الخدمات" : "Services"}</Link>
+      <Link to="/#contact">{ar ? "تواصل" : "Contact"}</Link>
+    </nav>
+  );
+}
+
 function Nav() {
   return (
     <header className="nav">
@@ -57,7 +69,14 @@ function Footer() {
 
 function WhatsAppFloat() {
   const { pathname } = useLocation();
-  const ar = typeof navigator !== "undefined" && /^ar/i.test(navigator.language || "");
+  const [ar, setAr] = useState(() => {
+    try { return document.documentElement.dir === "rtl" || localStorage.getItem("mk_language") === "ar"; } catch (e) { return false; }
+  });
+  useEffect(() => {
+    const sync = () => setAr(document.documentElement.dir === "rtl");
+    window.addEventListener("mk-lang", sync);
+    return () => window.removeEventListener("mk-lang", sync);
+  }, []);
   const cat = (pathname.match(/^\/works\/([a-z]+)/) || [])[1];
   const names = { ai: "AI video", motion: "motion graphics", editing: "video editing", tv: "TV ad" };
   const href = cat && names[cat]
