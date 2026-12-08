@@ -75,6 +75,7 @@ function WhatsAppFloat() {
   useEffect(() => {
     const sync = () => setAr(document.documentElement.dir === "rtl");
     window.addEventListener("mk-lang", sync);
+    sync();
     return () => window.removeEventListener("mk-lang", sync);
   }, []);
   const cat = (pathname.match(/^\/works\/([a-z]+)/) || [])[1];
