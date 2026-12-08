@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { db, auth, googleProvider, ADMIN_EMAIL, CV_DOC } from "../firebase";
 import { signInWithPopup, signInWithCredential, GoogleAuthProvider, signOut, onAuthStateChanged } from "firebase/auth";
 import {
-  collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp,
+  collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, setDoc, deleteField,
 } from "firebase/firestore";
 import { thumb, ytId, thumbFallback } from "../youtube";
 import { setTrackingOptOut } from "../analytics";
@@ -147,6 +147,7 @@ const ICONS = {
   refresh: "M21 12a9 9 0 11-2.6-6.4M21 4v5h-5",
   sound: "M11 5L6 9H3v6h3l5 4zM15 9a4 4 0 010 6M18 6a8 8 0 010 12",
   logout: "M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9",
+  cv: "M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M12 18v-6M9 15l3 3 3-3",
 };
 
 function BarChart({ data, label }) {
@@ -645,6 +646,101 @@ function VideoManager({ videos, reload, setMsg, msg }) {
   );
 }
 
+const CV_MAX_BYTES = 700 * 1024;
+
+function CvManager({ cv, reload, msg, setMsg }) {
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const stored = !!(cv && cv.fileData);
+
+  async function save(e) {
+    e.preventDefault();
+    setMsg("");
+    if (!file) { setMsg("Choose a PDF file first."); return; }
+    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
+    if (!isPdf) { setMsg("That file is not a PDF. Choose the PDF version of the CV."); return; }
+    if (file.size > CV_MAX_BYTES) { setMsg("That PDF is " + Math.round(file.size / 1024) + " KB. Keep it under 700 KB so it opens fast on a phone."); return; }
+    setBusy(true);
+    try {
+      const dataUrl = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result || ""));
+        r.onerror = () => rej(r.error || new Error("Could not read the file"));
+        r.readAsDataURL(file);
+      });
+      const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+      if (!base64) throw new Error("Could not read the file");
+      await setDoc(doc(db, "Cv", CV_DOC), {
+        fileData: base64,
+        fileName: file.name || "Mohamed_Kbany_CV.pdf",
+        fileSize: file.size,
+        fileType: "application/pdf",
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+      setFile(null);
+      setMsg("CV saved. The Download CV button on the site serves this file now, with no deploy.");
+      reload();
+    } catch (err) {
+      setMsg("Upload failed: " + (err.message || "could not save"));
+    }
+    setBusy(false);
+  }
+
+  async function removeStored() {
+    if (!window.confirm("Remove the stored CV and go back to the original file in the site?")) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      await setDoc(doc(db, "Cv", CV_DOC), {
+        fileData: deleteField(), fileName: deleteField(), fileSize: deleteField(), fileType: deleteField(), updatedAt: deleteField(),
+      }, { merge: true });
+      setMsg("Stored CV removed. The site serves the original file again.");
+      reload();
+    } catch (err) {
+      setMsg("Could not remove: " + (err.message || "unknown error"));
+    }
+    setBusy(false);
+  }
+
+  function preview() {
+    if (!stored) return;
+    const bin = atob(cv.fileData);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: cv.fileType || "application/pdf" }));
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  return (
+    <div>
+      <div className="view-head"><h3><span className="head-icon"><Icn d={ICONS.cv} /></span>CV</h3><span className="muted">{stored ? "Stored CV" : "Original file"}</span></div>
+      <p className="muted">Pick the PDF on your phone or computer and save it. The Download CV button on the site serves whatever is stored here, with no deploy.</p>
+      <div className="panel">
+        <h4>{stored ? "Live now" : "Nothing uploaded yet"}</h4>
+        {stored ? (
+          <p className="muted">
+            {cv.fileName || "Mohamed_Kbany_CV.pdf"} · {Math.round((cv.fileSize || 0) / 1024)} KB
+            {cv.updatedAt && cv.updatedAt.toDate ? " · updated " + cv.updatedAt.toDate().toLocaleString() : ""}
+          </p>
+        ) : (
+          <p className="muted">The site is serving the original file (mohamed_kbany.pdf) that came with the site.</p>
+        )}
+        <form className="add-form" onSubmit={save}>
+          <input type="file" accept="application/pdf,.pdf" onChange={(e) => { setFile(e.target.files[0] || null); setMsg(""); }} />
+          <button className="btn primary" type="submit" disabled={busy || !file}>{busy ? "Saving…" : stored ? "Replace CV" : "Upload CV"}</button>
+        </form>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+          <button className="btn" type="button" onClick={preview} disabled={!stored}>Open current CV</button>
+          <button className="btn danger" type="button" onClick={removeStored} disabled={!stored || busy}>Remove stored CV</button>
+        </div>
+        <p className="muted">PDF only, up to 700 KB. The original file stays in the site as the fallback, so removing a stored CV always returns to a working download.</p>
+        {msg && <p className="msg">{msg}</p>}
+      </div>
+    </div>
+  );
+}
+
 function Dashboard({ user }) {
   const [view, setView] = useState("analytics");
   const [videos, setVideos] = useState([]);
@@ -652,6 +748,7 @@ function Dashboard({ user }) {
   const [events, setEvents] = useState([]);
   const [notifs, setNotifs] = useState([]);
   const [cvViews, setCvViews] = useState(0);
+  const [cvDoc, setCvDoc] = useState(null);
   const [msg, setMsg] = useState("");
   const [notifOpen, setNotifOpen] = useState(false);
   const [refreshedAt, setRefreshedAt] = useState("");
@@ -690,8 +787,9 @@ function Dashboard({ user }) {
     setLogos(l.docs.map((d) => ({ id: d.id, ...d.data() })).sort((x, y) => (x.order ?? 0) - (y.order ?? 0)));
     setEvents(a.docs.map((d) => ({ id: d.id, ...d.data() })));
     setNotifs(n.docs.map((d) => ({ id: d.id, ...d.data() })).sort((x, y) => tsOf(y) - tsOf(x)));
-    const cvDoc = cv.docs.find((d) => d.id === CV_DOC) || cv.docs[0];
-    setCvViews(cvDoc ? cvDoc.data().views || 0 : 0);
+    const cvFound = cv.docs.find((d) => d.id === CV_DOC) || cv.docs[0];
+    setCvViews(cvFound ? cvFound.data().views || 0 : 0);
+    setCvDoc(cvFound ? { id: cvFound.id, ...cvFound.data() } : null);
     setRefreshedAt(new Date().toLocaleTimeString());
     setLoading(false);
   }
@@ -793,6 +891,7 @@ function Dashboard({ user }) {
     ["logos", "Logos"],
     ["videos", "Video Manager"],
     ["vanalytics", "Video Analytics"],
+    ["cv", "CV"],
   ];
 
   return (
@@ -841,6 +940,7 @@ function Dashboard({ user }) {
             {view === "vanalytics" && <VideoAnalytics videos={videos} events={acceptedEvents(events)} refreshedAt={refreshedAt} />}
             {view === "logos" && <LogosManager logos={logos} reload={reload} setMsg={setMsg} msg={msg} />}
             {view === "videos" && <VideoManager videos={videos} reload={reload} setMsg={setMsg} msg={msg} />}
+            {view === "cv" && <CvManager cv={cvDoc} reload={reload} msg={msg} setMsg={setMsg} />}
           </>
         )}
       </main>
