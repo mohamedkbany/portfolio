@@ -32,6 +32,8 @@ export default function PlayerOverlay({ video, suggestions = [], onClose, onPick
   const playbackRef = useRef({ seconds: 0, position: 0, at: performance.now(), playing: false });
   const countedRef = useRef(false);
   const playbackId = useRef(crypto.randomUUID());
+  const closedRef = useRef(false);
+
   function sample(position, playing) {
     playbackRef.current = playbackStep(playbackRef.current, position, performance.now(), playing, document.visibilityState === "visible");
     watchRef.current = playbackRef.current.seconds;
@@ -72,11 +74,10 @@ export default function PlayerOverlay({ video, suggestions = [], onClose, onPick
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [video]);
 
-  // Create the player once.
+  // Create the player once. Fullscreen is opt-in (the ⤢ button): requesting it on
+  // open swallowed the first click on the close button in some browsers.
   useEffect(() => {
     if (isMp4) {
-      const el0 = wrapRef.current;
-      if (el0 && el0.requestFullscreen) { try { el0.requestFullscreen().catch(() => {}); } catch (e) {} }
       return () => {
         if (document.fullscreenElement) { try { document.exitFullscreen().catch(() => {}); } catch (e) {} }
       };
@@ -107,10 +108,6 @@ export default function PlayerOverlay({ video, suggestions = [], onClose, onPick
         if (p && p.getPlayerState) sample(p.getCurrentTime(), p.getPlayerState() === 1);
       } catch (e) {}
     }, 1000);
-    const el = wrapRef.current;
-    if (el && el.requestFullscreen) {
-      try { el.requestFullscreen().catch(() => {}); } catch (e) {}
-    }
     return () => {
       cancelled = true;
       clearInterval(watchTick);
@@ -135,18 +132,42 @@ export default function PlayerOverlay({ video, suggestions = [], onClose, onPick
   }, [video.url]);
 
   function close() {
+    if (closedRef.current) return;
+    closedRef.current = true;
     reportWatch(endedRef.current, false);
+    onClose();
     if (document.fullscreenElement) {
       try { document.exitFullscreen().catch(() => {}); } catch (e) {}
     }
-    onClose();
+  }
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") closeRef.current(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  function toggleFullscreen() {
+    const el = wrapRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      try { document.exitFullscreen().catch(() => {}); } catch (e) {}
+      return;
+    }
+    if (el.requestFullscreen) { try { el.requestFullscreen().catch(() => {}); } catch (e) {} }
   }
 
   return (
     <div className="lightbox" onClick={close}>
       <div className="lightbox-inner player-shell" ref={wrapRef} onClick={(e) => e.stopPropagation()}>
-        <button className="close" onClick={close}>✕</button>
-        {video.title && <p className="lightbox-title">{video.title}</p>}
+        <div className="lightbox-head">
+          {video.title ? <p className="lightbox-title">{video.title}</p> : <span className="lightbox-title" />}
+          <div className="player-actions">
+            <button className="fs-btn" onClick={toggleFullscreen} aria-label="Fullscreen" title="Fullscreen">⤢</button>
+            <button className="close" onClick={close} aria-label="Close" title="Close">✕</button>
+          </div>
+        </div>
         <div className={video.type === "short" ? "player short" : "player"}>
           {isMp4 ? (
             <video
