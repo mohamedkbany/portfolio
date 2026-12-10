@@ -1,4 +1,4 @@
-import { acceptedEvents, countedVideos, eventSession, quarantinedSessions } from "../traffic-policy";
+import { acceptedEvents, countedVideos, eventSession, quarantinedSessions, VIEW_SECONDS } from "../traffic-policy";
 import { OwnerBellView } from "../OwnerNotifications";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -69,6 +69,41 @@ const dayKey = (ms) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const DAY = 86400000;
+
+// Today's numbers use Cairo time (midnight in Africa/Cairo), real visitors only:
+// owner devices, quarantined sessions and instant paired loads with no real
+// engagement (bots, link previews) are left out. Read from the raw events,
+// never from the old counters.
+const CAIRO_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" });
+const cairoDay = (ms) => CAIRO_DAY.format(new Date(ms));
+const OWNER_VISITORS = new Set(["v_twr65nxgfxhmxdzhpeo", "v_z8g8zooahomxe0vihi"]);
+const REAL_ENGAGEMENT = new Set(["video_open", "video_view", "video_watch", "video_play", "brand_open", "cv_download"]);
+function todayNumbers(events, now) {
+  const key = cairoDay(now);
+  const accepted = acceptedEvents(events).filter((e) => e.createdAt && !OWNER_VISITORS.has(e.visitorId));
+  const engaged = new Set(accepted.filter((e) => REAL_ENGAGEMENT.has(e.type)).map((e) => e.visitorId));
+  const allVisits = accepted.filter((e) => e.type === "visit");
+  const bots = new Set();
+  for (const v of allVisits) {
+    const t = tsOf(v);
+    const near = new Set(allVisits.filter((x) => Math.abs(tsOf(x) - t) <= 15000).map((x) => x.visitorId));
+    if (near.size >= 2) near.forEach((id) => { if (!engaged.has(id)) bots.add(id); });
+  }
+  const real = accepted.filter((e) => !bots.has(e.visitorId) && cairoDay(tsOf(e)) === key);
+  const seen = new Set();
+  let views = 0;
+  real.filter((e) => e.type === "video_view" && e.trackingVersion === 2 && e.measuredSeconds >= VIEW_SECONDS).forEach((e) => {
+    const k = `${eventSession(e)}:${e.playbackId || e.id}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    views += 1;
+  });
+  return {
+    views,
+    visits: real.filter((e) => e.type === "visit").length,
+    cv: real.filter((e) => e.type === "cv_download").length,
+  };
+}
 function relTime(ms) {
   if (!ms) return "";
   const s = Math.max(1, Math.floor((Date.now() - ms) / 1000));
@@ -239,6 +274,7 @@ function AnalyticsView({ events, videos, logos, cvViews, refreshedAt }) {
   const videoViews = videos.reduce((a, v) => a + (v.views || 0), 0);
   const brandOpens = logos.reduce((a, l) => a + (l.views || 0), 0);
   const online = new Set(shown.filter((e) => now - tsOf(e) < 5 * 60000).map((e) => eventSession(e))).size;
+  const todayNums = todayNumbers(events, now);
   const diff = today - yesterday;
   const pct = yesterday ? Math.round((diff / yesterday) * 100) : (today ? 100 : 0);
 
@@ -260,6 +296,15 @@ function AnalyticsView({ events, videos, logos, cvViews, refreshedAt }) {
     <div>
       <div className="view-head"><h3><span className="head-icon"><Icn d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></span>Analytics</h3><span className="muted">Updated {refreshedAt}</span></div>
       <p className="muted">Website traffic overview</p>
+      <div className="panel today-panel">
+        <h4>Today (Cairo time)</h4>
+        <div className="cards">
+          <div className="card today-main" style={{ borderColor: "#9900fa" }}><span>Video views today</span><strong style={{ fontSize: 40 }}>{todayNums.views}</strong></div>
+          <div className="card"><span>Visits today</span><strong>{todayNums.visits}</strong></div>
+          <div className="card"><span>CV downloads today</span><strong>{todayNums.cv}</strong></div>
+        </div>
+        <p className="muted">Real visitors only. Resets at midnight Cairo time.</p>
+      </div>
       <div className="cards">
         <div className="card"><span>Total Visits</span><strong>{visits.length}</strong></div>
         <div className="card"><span>Today</span><strong>{today}</strong></div>
