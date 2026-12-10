@@ -266,17 +266,14 @@ function AnalyticsView({ events, videos, logos, cvViews, refreshedAt }) {
   const shown = acceptedEvents(events).filter((e) => !botIds.has(e.visitorId));
   const visits = shown.filter((e) => e.type === "visit");
   const todayKey = dayKey(now);
-  const yKey = dayKey(now - DAY);
   const monthKey = todayKey.slice(0, 7);
-  const today = visits.filter((e) => dayKey(tsOf(e)) === todayKey).length;
-  const yesterday = visits.filter((e) => dayKey(tsOf(e)) === yKey).length;
   const month = visits.filter((e) => dayKey(tsOf(e)).startsWith(monthKey)).length;
   const videoViews = videos.reduce((a, v) => a + (v.views || 0), 0);
   const brandOpens = logos.reduce((a, l) => a + (l.views || 0), 0);
   const online = new Set(shown.filter((e) => now - tsOf(e) < 5 * 60000).map((e) => eventSession(e))).size;
+  // Today's numbers live in one place only: the "Today (Cairo time)" panel.
   const todayNums = todayNumbers(events, now);
-  const diff = today - yesterday;
-  const pct = yesterday ? Math.round((diff / yesterday) * 100) : (today ? 100 : 0);
+  const yNums = todayNumbers(events, now - DAY);
 
   const feed = [...shown].sort((a, b) => tsOf(b) - tsOf(a)).slice(0, 25);
   const icon = { visit: "👁", video_play: "▶", brand_open: "🏢", cv_download: "📄", heartbeat: "💓" };
@@ -303,25 +300,15 @@ function AnalyticsView({ events, videos, logos, cvViews, refreshedAt }) {
           <div className="card"><span>Visits today</span><strong>{todayNums.visits}</strong></div>
           <div className="card"><span>CV downloads today</span><strong>{todayNums.cv}</strong></div>
         </div>
-        <p className="muted">Real visitors only. Resets at midnight Cairo time.</p>
+        <p className="muted">Real visitors only (your own visits and bots excluded). Resets at midnight Cairo time. Yesterday: {yNums.visits} visits · {yNums.views} views · {yNums.cv} CV.</p>
       </div>
       <div className="cards">
         <div className="card"><span>Total Visits</span><strong>{visits.length}</strong></div>
-        <div className="card"><span>Today</span><strong>{today}</strong></div>
         <div className="card"><span>This Month</span><strong>{month}</strong></div>
         <div className="card"><span>CV Downloads</span><strong>{cvViews}</strong></div>
         <div className="card"><span>Video Views</span><strong>{videoViews}</strong></div>
         <div className="card"><span>Brand Opens</span><strong>{brandOpens}</strong></div>
         <div className="card live"><span>Online Now</span><strong>{online}</strong><em>LIVE</em></div>
-      </div>
-
-      <div className="panel">
-        <h4>Today vs. yesterday</h4>
-        <div className="vs">
-          <div><span>Yesterday</span><strong>{yesterday}</strong></div>
-          <div className={diff >= 0 ? "delta up" : "delta down"}>{diff >= 0 ? "+" : ""}{diff} ({diff >= 0 ? "+" : ""}{pct}%)</div>
-          <div><span>Today</span><strong>{today}</strong></div>
-        </div>
       </div>
 
       <div className="panel">
