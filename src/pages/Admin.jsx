@@ -300,7 +300,8 @@ function AnalyticsView({ events, videos, logos, cvViews, refreshedAt }) {
           <div className="card"><span>Visits today</span><strong>{todayNums.visits}</strong></div>
           <div className="card"><span>CV downloads today</span><strong>{todayNums.cv}</strong></div>
         </div>
-        <p className="muted">Real visitors only (your own visits and bots excluded). Resets at midnight Cairo time. Yesterday: {yNums.visits} visits · {yNums.views} views · {yNums.cv} CV.</p>
+        <p className="muted">Real visitors only (your own visits and bots excluded). Resets at midnight Cairo time.</p>
+        <p className="muted">Yesterday: {yNums.visits} visits · {yNums.views} views · {yNums.cv} CV.</p>
       </div>
       <div className="cards">
         <div className="card"><span>Total Visits</span><strong>{visits.length}</strong></div>
