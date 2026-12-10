@@ -880,7 +880,10 @@ function Dashboard({ user }) {
           getDocs(collection(db, "analytics")),
           getDocs(collection(db, "notifications")),
         ]);
-        const all = acceptedEvents(a.docs.map((d) => ({ id: d.id, ...d.data() }))).filter((e) => e.createdAt);
+        const rawRows = a.docs.map((d) => ({ id: d.id, ...d.data() }));
+        // Keep the analytics view live too, so today's numbers move with each visit.
+        setEvents(rawRows);
+        const all = acceptedEvents(rawRows).filter((e) => e.createdAt);
         if (seenIdsRef.current === null) {
           seenIdsRef.current = new Set(all.map((e) => e.id));
           countsRef.current = a.size + n.size;
