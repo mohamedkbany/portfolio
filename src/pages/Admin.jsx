@@ -278,7 +278,7 @@ function AnalyticsView({ events, videos, logos, cvViews, refreshedAt }) {
   const feed = [...shown].sort((a, b) => tsOf(b) - tsOf(a)).slice(0, 25);
   const icon = { visit: "👁", video_play: "▶", brand_open: "🏢", cv_download: "📄", heartbeat: "💓" };
   const text = (e) => {
-    if (e.type === "visit") return `Visit on ${e.page || "/"}${e.country ? ` · ${e.country}` : ""}${e.device ? ` · ${e.device}` : ""}${e.source && e.source !== "direct" ? ` · from ${e.source}` : ""}`;
+    if (e.type === "visit") return `Visit on ${e.page || "/"}${e.country ? ` · ${e.country}` : ""}${e.device ? ` · ${e.device}` : ""}${e.source && e.source !== "direct" ? ` · from ${e.source}` : ""}${e.utmCampaign ? ` · ${e.utmCampaign}` : ""}`;
     if (e.type === "video_view") return `Measured view: ${e.title || e.videoId}`;
     if (e.type === "video_open") return `Opened "${e.title || e.videoId}" (not a counted view)`;
     if (e.type === "video_play") return `Played "${e.title || e.videoId}" (${e.category || "?"} ${e.format || ""})`;
@@ -1040,4 +1040,4 @@ export default function Admin() {
   }
 
   return <Dashboard user={user} />;
-            }
+}
