@@ -60,13 +60,19 @@ export default function Works() {
     trackVideoPlay(v);
   }
 
+  // Three genuinely different pieces: one from each other category first, so the
+  // end card never offers three videos from the same series.
   function suggestionsFor(v) {
-    const pool = videos.filter((x) => x.id !== v.id && x.category === v.category);
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
-    }
-    return pool.slice(0, 3);
+    const others = videos.filter((x) => x.id !== v.id && x.category && x.category !== "home");
+    const byCat = {};
+    others.forEach((x) => { (byCat[x.category] = byCat[x.category] || []).push(x); });
+    const cats = Object.keys(byCat).filter((c) => c !== v.category);
+    for (let i = cats.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cats[i], cats[j]] = [cats[j], cats[i]]; }
+    const out = [];
+    for (const c of cats) { if (out.length >= 3) break; const arr = byCat[c]; out.push(arr[Math.floor(Math.random() * arr.length)]); }
+    const same = (byCat[v.category] || []).filter((x) => !out.includes(x));
+    while (out.length < 3 && same.length) out.push(same.splice(Math.floor(Math.random() * same.length), 1)[0]);
+    return out.slice(0, 3);
   }
 
   return (
