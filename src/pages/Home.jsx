@@ -137,10 +137,18 @@ const HOME_CSS_EXTRA = `.home-general .home-top{gap:20px;flex-wrap:wrap}.home-ge
     setHomePlaying(pickVid);
     trackVideoPlay(pickVid);
   }
+  // Three genuinely different pieces: one from each other category first.
   function homeSuggestions(v) {
-    const pool = library.filter((x) => x.id !== v.id && x.category && x.category !== "home" && (!v.category || x.category === v.category));
-    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    return pool.slice(0, 3);
+    const others = library.filter((x) => x.id !== v.id && x.category && x.category !== "home");
+    const byCat = {};
+    others.forEach((x) => { (byCat[x.category] = byCat[x.category] || []).push(x); });
+    const cats = Object.keys(byCat).filter((c) => c !== v.category);
+    for (let i = cats.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cats[i], cats[j]] = [cats[j], cats[i]]; }
+    const out = [];
+    for (const c of cats) { if (out.length >= 3) break; const arr = byCat[c]; out.push(arr[Math.floor(Math.random() * arr.length)]); }
+    const same = (byCat[v.category] || []).filter((x) => !out.includes(x));
+    while (out.length < 3 && same.length) out.push(same.splice(Math.floor(Math.random() * same.length), 1)[0]);
+    return out.slice(0, 3);
   }
   useEffect(() => {
     const go = () => { const id = (location.hash || "").replace("#", ""); if (!id) return; const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };

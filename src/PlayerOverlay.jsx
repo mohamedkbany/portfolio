@@ -26,7 +26,6 @@ export default function PlayerOverlay({ video, suggestions = [], onClose, onPick
   const wrapRef = useRef(null);
   const playerRef = useRef(null);
   const [ended, setEnded] = useState(false);
-  const [msgHidden, setMsgHidden] = useState(false);
   const watchRef = useRef(0);
   const reportedRef = useRef(false);
   const endedRef = useRef(false);
@@ -199,37 +198,26 @@ export default function PlayerOverlay({ video, suggestions = [], onClose, onPick
           ) : (
             <div ref={mountRef} className="yt-mount" />
           )}
-        </div>
-        {ended && (
-          <div className="ended-panel">
-            {!msgHidden && (
-              <div className="ended-msg">
-                <button className="ended-msg-x" onClick={() => setMsgHidden(true)} aria-label={ar ? "إغلاق الرسالة" : "Dismiss"}>✕</button>
-                <p>{ar ? "عجبك اللي شفته؟ خلينا نعمل حاجة زيك." : "Like what you saw? Let's create yours."}</p>
-                <div className="ended-msg-row">
-                  <a className="cta ended-cta" href={waEnded} target="_blank" rel="noreferrer">{ar ? "تواصل معي" : "Let's Talk"}</a>
-                  <a className="ended-wa" href={waEnded} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp">
-                    <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.2-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.5-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9 1-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.5.5c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.3 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.4.1.1.1.7-.1 1.3z"/></svg>
-                  </a>
-                </div>
-              </div>
-            )}
-            {next.length > 0 && (
-              <>
-                <p className="ended-title">{ar ? "شوف كمان" : "Watch next"}</p>
-                <div className="ended-grid">
+          {ended && (
+            <div className="ended-overlay ended-contact">
+              <p className="ended-contact-line">{ar ? "عجبك اللي شفته؟ خلينا نعمل حاجة زيك." : "Like what you saw? Let's create yours."}</p>
+              <a className="cta ended-cta ended-wa-cta" href={waEnded} target="_blank" rel="noreferrer">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.2-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.5-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9 1-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.5.5c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.3 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.4.1.1.1.7-.1 1.3z"/></svg>
+                <span>{ar ? "كلمني على واتساب" : "Let's talk on WhatsApp"}</span>
+              </a>
+              {next.length > 0 && (
+                <div className="ended-suggest">
                   {next.map((s, i) => (
-                    <button key={(s.id || s.url) + i} className="ended-card" onClick={() => { reportWatch(true, true); trackVideoOpen(s); onPick(s); }}>
+                    <button key={(s.id || s.url) + i} className="ended-suggest-card" onClick={() => { reportWatch(true, true); trackVideoOpen(s); onPick(s); }}>
                       <img src={thumb(s.url)} onError={thumbFallback} alt={s.title || "video"} />
-                      <span className="ended-play">▶</span>
-                      {s.title && <span className="ended-card-title">{s.title}</span>}
+                      {s.title && <span>{s.title}</span>}
                     </button>
                   ))}
                 </div>
-              </>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
