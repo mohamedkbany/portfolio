@@ -55,7 +55,7 @@ function saveTraffic(state) {
 }
 function trafficFields() {
   const state = trafficState(); saveTraffic(state);
-  return { sessionId: state.id, trackingVersion: TRACKING_VERSION, trafficStatus: state.quarantined ? "quarantined" : "normal" };
+  return { sessionId: state.id, trackingVersion: TRACKING_VERSION, trafficStatus: state.quarantined ? "quarantined" : "normal", ...campaignFields() };
 }
 export function trackVideoOpen(v) {
   if (trackingDisabled()) return;
@@ -84,13 +84,39 @@ function deviceInfo() {
   const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "other";
   return { device, os, browser, inApp, screenW: window.screen?.width || 0, lang: (navigator.language || "").slice(0, 12), tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; } })() };
 }
+// UTM tags on the landing link are what make traffic from each place he posts
+// attributable. The first visit of a session reads them and remembers them, so
+// every later event in that session (a video opened from a LinkedIn post, say)
+// carries the same campaign instead of looking like plain direct traffic.
+function readCampaign() {
+  let q = null;
+  try { q = new URLSearchParams(window.location.search); } catch (e) {}
+  const out = {};
+  if (!q) return out;
+  const cut = (v) => String(v || "").trim().slice(0, 80);
+  if (q.get("utm_source")) out.utmSource = cut(q.get("utm_source"));
+  if (q.get("utm_medium")) out.utmMedium = cut(q.get("utm_medium"));
+  if (q.get("utm_campaign")) out.utmCampaign = cut(q.get("utm_campaign"));
+  if (q.get("utm_content")) out.utmContent = cut(q.get("utm_content"));
+  if (q.get("utm_term")) out.utmTerm = cut(q.get("utm_term"));
+  return out;
+}
+function rememberCampaign() {
+  try {
+    const found = readCampaign();
+    if (Object.keys(found).length) sessionStorage.setItem("mk_campaign", JSON.stringify(found));
+  } catch (e) {}
+}
+function campaignFields() {
+  try { return JSON.parse(sessionStorage.getItem("mk_campaign") || "{}"); } catch (e) { return {}; }
+}
 function trafficSource() {
   let host = "";
   try { host = new URL(document.referrer).hostname.replace(/^www\./, ""); } catch (e) {}
   if (host === window.location.hostname) host = "";
-  let utm = "";
-  try { utm = new URLSearchParams(window.location.search).get("utm_source") || ""; } catch (e) {}
-  return { referrer: host.slice(0, 80), source: (utm || host || "direct").slice(0, 80) };
+  const found = { ...campaignFields(), ...readCampaign() };
+  const source = found.utmSource || host || "direct";
+  return { referrer: host.slice(0, 80), source: source.slice(0, 80), ...found };
 }
 
 // Country-level geo. Three free lookups, each with a 1.5 s limit. Resolved
@@ -155,6 +181,7 @@ export function trackVisit() {
   if (trackingDisabled()) return;
   if (sessionStorage.getItem("mk_visited")) return;
   sessionStorage.setItem("mk_visited", "1");
+  rememberCampaign();
   const base = { ...deviceInfo(), ...trafficSource() };
   // Wait at most ~1.5 s for the country so the visit is one single write.
   resolveGeo().catch(() => ({})).then((geo) => {

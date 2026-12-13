@@ -23,3 +23,8 @@ for(const page of pages){const t=escape(page.title),d=escape(page.description),u
 const html=shell.replace('</head>',tags+'\n</head>');
 const path=page.path==='/'?'dist/index.html':'dist/share-shells/'+page.path.slice(1).replaceAll('/','-')+'.html';
 fs.writeFileSync(path,html);console.log(page.path+' -> '+path);}
+
+// sitemap.xml for Google Search Console: one entry per public page.
+const urls=pages.map(p=>`  <url><loc>${base}${p.path}</loc><changefreq>weekly</changefreq><priority>${p.path==='/'?'1.0':'0.8'}</priority></url>`).join('\n');
+fs.writeFileSync('dist/sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+console.log('dist/sitemap.xml');
