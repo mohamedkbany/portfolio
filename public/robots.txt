@@ -1,2 +1,4 @@
 User-agent: *
 Disallow: /admin-218405
+
+Sitemap: https://mohamedkbany.vercel.app/sitemap.xml
