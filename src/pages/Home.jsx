@@ -88,6 +88,8 @@ function ShowreelBox({ ar, onEnded }) {
   const [load, setLoad] = useState(false);
   const [muted, setMuted] = useState(true);
   const mutedRef = useRef(true);
+  // Set synchronously at the start of the gesture that turns the sound on, so
+  // the same gesture's click on the video cannot toggle it back off.
   const autoUnmutedAt = useRef(0);
   const userChose = useRef(false);
 
@@ -135,6 +137,9 @@ function ShowreelBox({ ar, onEnded }) {
     async function onInteract() {
       if (dead || userChose.current || cleaned) return;
       if (mutedRef.current === false) { stopListening(); return; }
+      // Claim this gesture before anything async: the click that follows the
+      // same tap must not toggle the sound off again.
+      autoUnmutedAt.current = Date.now();
       el.muted = false;
       mutedRef.current = false;
       el.volume = 1;
@@ -146,8 +151,13 @@ function ShowreelBox({ ar, onEnded }) {
         ok = !el.paused && !el.muted;
       } catch (e) { ok = false; }
       if (dead) return;
-      if (ok) { autoUnmutedAt.current = Date.now(); stopListening(); }
-      else { goMuted(); }
+      if (ok) { stopListening(); }
+      else {
+        // The browser refused even with a gesture. Stay muted and let the
+        // next tap try again, rather than swallowing it.
+        autoUnmutedAt.current = 0;
+        goMuted();
+      }
     }
     el.muted = false;
     mutedRef.current = false;
@@ -178,8 +188,9 @@ function ShowreelBox({ ar, onEnded }) {
     if (e && e.stopPropagation) e.stopPropagation();
     const el = videoRef.current;
     if (!el) return;
-    // The first tap anywhere already turned the sound on; do not undo it.
-    if (Date.now() - autoUnmutedAt.current < 700) return;
+    // The gesture that just turned the sound on must not turn it off: the
+    // same tap fires the page-wide unmute and then this click.
+    if (Date.now() - autoUnmutedAt.current < 900) return;
     userChose.current = true;
     const next = !mutedRef.current;
     applySound(next);
