@@ -33,6 +33,7 @@ export default function PlayerOverlay({ video, suggestions = [], onClose, onPick
   const countedRef = useRef(false);
   const playbackId = useRef(crypto.randomUUID());
   const closedRef = useRef(false);
+  const lastTick = useRef(0);
   const ar = typeof document !== "undefined" && document.documentElement.dir === "rtl";
   const next = suggestions.filter((s) => s && (s.id || s.url) !== (video.id || video.url) && s.url !== video.url).slice(0, 3);
   // The WhatsApp button inside the player carries the video's own name, so a
@@ -115,12 +116,23 @@ export default function PlayerOverlay({ video, suggestions = [], onClose, onPick
       });
       window.__mkPlayer = playerRef.current;
     });
+    // A YouTube Short loops, so it never sends the "ended" state. Treat reaching
+    // the end of its own duration (or the playhead jumping back to the start) as
+    // the end of the video: pause it and show the end card.
     const watchTick = setInterval(() => {
       try {
         const p = playerRef.current;
-        if (p && p.getPlayerState) sample(p.getCurrentTime(), p.getPlayerState() === 1);
+        if (!p || !p.getPlayerState) return;
+        const t = p.getCurrentTime ? p.getCurrentTime() : 0;
+        const dur = p.getDuration ? p.getDuration() : 0;
+        sample(t, p.getPlayerState() === 1);
+        if (dur > 1 && !endedRef.current && (t >= dur - 0.6 || (lastTick.current > 1 && t < lastTick.current - 1))) {
+          try { p.pauseVideo(); } catch (e) {}
+          setEnded(true); endedRef.current = true;
+        }
+        lastTick.current = t;
       } catch (e) {}
-    }, 1000);
+    }, 500);
     return () => {
       cancelled = true;
       clearInterval(watchTick);
@@ -137,6 +149,8 @@ export default function PlayerOverlay({ video, suggestions = [], onClose, onPick
   useEffect(() => {
     if (!isMp4 && playerRef.current && playerRef.current.loadVideoById) {
       setEnded(false);
+      endedRef.current = false;
+      lastTick.current = 0;
       try {
         playerRef.current.loadVideoById(ytId(video.url));
         playerRef.current.unMute();
@@ -191,7 +205,7 @@ export default function PlayerOverlay({ video, suggestions = [], onClose, onPick
               playsInline
               onTimeUpdate={(e) => sample(e.currentTarget.currentTime, !e.currentTarget.paused && !e.currentTarget.seeking)}
               onEnded={() => { setEnded(true); endedRef.current = true; }}
-              onPlay={() => setEnded(false)}
+              onPlay={() => { setEnded(false); endedRef.current = false; }}
               onPause={(e) => sample(e.currentTarget.currentTime, false)}
               onSeeking={() => { playbackRef.current.playing = false; }}
             />

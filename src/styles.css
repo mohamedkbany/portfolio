@@ -366,9 +366,9 @@ body {font-family:Arial,Helvetica,sans-serif;background:radial-gradient(ellipse 
 .ended-suggest { display: flex; gap: 9px; justify-content: center; width: 100%; }
 .ended-suggest-card { flex: 0 0 auto; width: 64px; padding: 0; background: transparent; border: 0; color: #fff; cursor: pointer; font: inherit; }
 .ended-suggest-card img { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 7px; background: #000; }
-.ended-suggest-card span { display: block; margin-top: 4px; font-size: 9.5px; line-height: 1.25; height: 3.75em; overflow: hidden; text-align: center; }
+.ended-suggest-card span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; margin-top: 4px; font-size: 9.5px; line-height: 1.25; height: 3.75em; overflow: hidden; text-align: center; }
 .player:not(.short) .ended-suggest-card { width: 54px; }
-.player:not(.short) .ended-suggest-card span { font-size: 9px; height: 3.6em; }
+.player:not(.short) .ended-suggest-card span { font-size: 9px; height: 3.6em; -webkit-line-clamp: 3; }
 .player.short .ended-contact { gap: 10px; padding: 14px 10px; }
 .player.short .ended-contact-line { font-size: 13px; line-height: 1.5; }
 .player.short .ended-contact .ended-cta { font-size: 13px; gap: 7px; padding: 9px 13px; }
