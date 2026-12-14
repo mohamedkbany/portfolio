@@ -275,6 +275,20 @@ function AnalyticsView({ events, videos, logos, cvViews, refreshedAt }) {
   const todayNums = todayNumbers(events, now);
   const yNums = todayNumbers(events, now - DAY);
 
+  // Where a visit came from: the utm_source on the link he posted, else the
+  // referring site, else direct. Totals cover the last 30 days of real visits.
+  const sourceOf = (e) => String(e.source || "direct").trim() || "direct";
+  const SOURCE_NAMES = { linkedin: "LinkedIn", whatsapp: "WhatsApp", cv: "CV / résumé", x: "X (Twitter)", twitter: "X (Twitter)", instagram: "Instagram", behance: "Behance", email: "Email signature" };
+  const sourceLabel = (e) => SOURCE_NAMES[sourceOf(e).toLowerCase()] || sourceOf(e);
+  const visitRows = visits.slice().sort((a, b) => tsOf(b) - tsOf(a)).slice(0, 20);
+  const sourceMap = {};
+  visits.filter((e) => now - tsOf(e) <= 30 * DAY).forEach((e) => {
+    const k = sourceOf(e).toLowerCase();
+    const s = (sourceMap[k] = sourceMap[k] || { key: k, label: sourceLabel(e), count: 0, last: 0 });
+    s.count += 1;
+    s.last = Math.max(s.last, tsOf(e));
+  });
+  const sourceRows = Object.values(sourceMap).sort((a, b) => b.count - a.count);
   const feed = [...shown].sort((a, b) => tsOf(b) - tsOf(a)).slice(0, 25);
   const icon = { visit: "👁", video_play: "▶", brand_open: "🏢", cv_download: "📄", heartbeat: "💓" };
   const text = (e) => {
@@ -317,6 +331,32 @@ function AnalyticsView({ events, videos, logos, cvViews, refreshedAt }) {
         <LineChart data={last14(shown, "visit")} label="Last 14 days" />
       </div>
 
+      <div className="panel">
+        <h4>Traffic by source</h4>
+        <p className="muted">Where each visit came from: the tag on the link he posted, or the site that referred it. Untagged links count as direct. Last 30 days.</p>
+        {sourceRows.length === 0 && <p className="muted">No visits yet.</p>}
+        {sourceRows.map((s) => (
+          <div key={s.key} className="top-row">
+            <div className="top-info">
+              <strong>{s.label}</strong>
+              <span className="muted">last visit {relTime(s.last)}</span>
+            </div>
+            <span className="top-views">{s.count} {s.count === 1 ? "visit" : "visits"}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="panel">
+        <h4>Recent visits</h4>
+        {visitRows.length === 0 && <p className="muted">No visits yet.</p>}
+        {visitRows.map((e) => (
+          <div key={e.id} className="feed-row">
+            <span className="feed-icon">👁</span>
+            <span className="feed-text">{e.page || "/"}{e.country ? ` · ${e.country}` : ""}{e.device ? ` · ${e.device}` : ""}{e.os ? ` · ${e.os}` : ""} · from {sourceLabel(e)}</span>
+            <span className="feed-time">{relTime(tsOf(e))}</span>
+          </div>
+        ))}
+      </div>
       <div className="panel">
         <h4>Traffic review queue ({quarantined.size})</h4>
         <p className="muted">Flagged sessions are retained, excluded from traffic and measured-view totals, and never automatically deleted. Threshold: 6 openings in 10 seconds or 15 in 60 seconds. New views require 5 seconds of active visible playback. Existing counters are unchanged.</p>
