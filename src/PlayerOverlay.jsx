@@ -123,6 +123,9 @@ export default function PlayerOverlay({ video, suggestions = [], onClose, onPick
       try {
         const p = playerRef.current;
         if (!p || !p.getPlayerState) return;
+        // Keep a looping Short silent while the end card is up: the embed can
+        // restart itself, so pause it on every tick until the card is dismissed.
+        if (endedRef.current) { if (p.getPlayerState() === 1) { try { p.pauseVideo(); } catch (e) {} } return; }
         const t = p.getCurrentTime ? p.getCurrentTime() : 0;
         const dur = p.getDuration ? p.getDuration() : 0;
         sample(t, p.getPlayerState() === 1);
