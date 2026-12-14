@@ -83,10 +83,22 @@ const SHOWREEL_POSTER = "https://res.cloudinary.com/vgnnxs1g/image/upload/v17972
 // The showreel sits next to the services cards: autoplays muted and inline,
 // with one sound button that unmutes and mutes again. The file is only
 // requested once the box is close to the viewport, and it pauses off-screen.
-function ShowreelBox({ ar }) {
+function ShowreelBox({ ar, onEnded }) {
   const videoRef = useRef(null);
   const [load, setLoad] = useState(false);
   const [muted, setMuted] = useState(true);
+  const mutedRef = useRef(true);
+  const autoUnmutedAt = useRef(0);
+  const userChose = useRef(false);
+
+  function applySound(nextMuted) {
+    const el = videoRef.current;
+    if (!el) return;
+    mutedRef.current = nextMuted;
+    el.muted = nextMuted;
+    if (!nextMuted) el.volume = 1;
+    setMuted(nextMuted);
+  }
 
   useEffect(() => {
     const el = videoRef.current;
@@ -98,6 +110,57 @@ function ShowreelBox({ ar }) {
     return () => io.disconnect();
   }, []);
 
+  // Sound is the natural state: try to start with it, and if the browser
+  // refuses (autoplay policy) start muted and unmute on the very first
+  // interaction anywhere on the page. Once it is on it stays on. If a
+  // particular browser refuses that gesture, the video keeps playing muted
+  // and the next interaction tries again.
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || !load) return;
+    let dead = false;
+    let cleaned = false;
+    const events = ["pointerdown", "click", "touchstart", "keydown", "wheel", "scroll"];
+    function stopListening() {
+      if (cleaned) return;
+      cleaned = true;
+      events.forEach((ev) => window.removeEventListener(ev, onInteract, true));
+    }
+    function goMuted() {
+      el.muted = true;
+      mutedRef.current = true;
+      setMuted(true);
+      el.play().catch(() => {});
+    }
+    async function onInteract() {
+      if (dead || userChose.current || cleaned) return;
+      if (mutedRef.current === false) { stopListening(); return; }
+      el.muted = false;
+      mutedRef.current = false;
+      el.volume = 1;
+      setMuted(false);
+      let ok = false;
+      try {
+        await el.play();
+        await new Promise((r) => setTimeout(r, 150));
+        ok = !el.paused && !el.muted;
+      } catch (e) { ok = false; }
+      if (dead) return;
+      if (ok) { autoUnmutedAt.current = Date.now(); stopListening(); }
+      else { goMuted(); }
+    }
+    el.muted = false;
+    mutedRef.current = false;
+    setMuted(false);
+    el.play().catch(() => {
+      if (dead) return;
+      goMuted();
+    });
+    events.forEach((ev) => window.addEventListener(ev, onInteract, true));
+    return () => { dead = true; stopListening(); };
+  }, [load]);
+
+  // The video is paused while it is off-screen; it resumes when it comes back.
   useEffect(() => {
     const el = videoRef.current;
     if (!el || !load || typeof IntersectionObserver === "undefined") return;
@@ -112,13 +175,15 @@ function ShowreelBox({ ar }) {
   }, [load]);
 
   function toggleSound(e) {
-    e.stopPropagation();
+    if (e && e.stopPropagation) e.stopPropagation();
     const el = videoRef.current;
     if (!el) return;
-    const next = !muted;
-    el.muted = next;
-    if (!next) { el.volume = 1; el.play().catch(() => {}); }
-    setMuted(next);
+    // The first tap anywhere already turned the sound on; do not undo it.
+    if (Date.now() - autoUnmutedAt.current < 700) return;
+    userChose.current = true;
+    const next = !mutedRef.current;
+    applySound(next);
+    if (!next) el.play().catch(() => {});
   }
 
   return (
@@ -132,11 +197,11 @@ function ShowreelBox({ ar }) {
         autoPlay={load}
         playsInline
         disableRemotePlayback
-        loop
         preload="none"
         aria-label={ar ? "ريل محمد قباني" : "Mohamed Kbany showreel"}
         onClick={toggleSound}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSound(e); } }}
+        onEnded={() => { if (onEnded) onEnded(); }}
         role="button"
         tabIndex={0}
         aria-pressed={!muted}
@@ -204,9 +269,11 @@ export default function Home() {
   }, []);
 
 
-const HOME_CSS_EXTRA = `.home-general .home-top{gap:20px;flex-wrap:wrap}.home-general .vid-wide{max-width:620px;margin:0 auto 20px;position:relative}.home-general .vid-thumb{position:relative;padding:0;display:block;width:100%;cursor:pointer}.home-general .vid-thumb-wide{aspect-ratio:16/9;border-radius:14px}.home-general .vid-thumb img{width:100%;height:100%;object-fit:cover;display:block}.home-general .vid-thumb .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;opacity:0;transition:opacity .15s}.home-general .vid-thumb:hover .play,.home-general .vid-thumb:focus-visible .play{opacity:1}.contact-grid{display:grid;grid-template-columns:1fr;gap:12px;max-width:420px}.contact-item{border:1px solid #5b3a68;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;background:#1c0e26}.contact-item b{font-size:12px;letter-spacing:1px;color:#e0a6ef;text-transform:uppercase}.contact-item span{font-size:14px;color:#f2e8f7;word-break:break-word}.contact-item:hover{border-color:#d866df}@media(hover:none){.home-general .vid-thumb .play{opacity:1;width:30px;height:30px;font-size:10px}}@media(max-width:900px){.site-nav{order:3;width:100%;justify-content:center;gap:18px;font-size:11px;letter-spacing:1px;padding-bottom:6px}.home-general .home-top{gap:10px}.home-general .vid-strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.home-general .vid-wide{max-width:none}}.intro-copy .showreel-box{margin-top:32px}.showreel-box{position:relative;border:1px solid var(--line);border-radius:24px;background:#150a20;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.45)}.showreel-video{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#0d0116;cursor:pointer}.showreel-bar{display:flex;align-items:center;gap:12px;padding:14px 16px;border-top:1px solid #3a2744;background:linear-gradient(90deg,#1d0c2a,#150a20)}.showreel-copy{display:flex;flex-direction:column;gap:5px}.showreel-tag{font-size:11px;letter-spacing:2.5px;color:#e8cdf4}.showreel-sub{font-size:12px;color:#a98ab8}.showreel-sound{margin-inline-start:auto;font:inherit;font-size:13px;font-weight:600;color:#fff;background:linear-gradient(135deg,#a800e2,#d42b94);border:0;border-radius:999px;padding:9px 16px;min-height:38px;display:inline-flex;align-items:center;cursor:pointer}.showreel-sound:hover{filter:brightness(1.08)}@media(max-width:600px){.intro-copy .showreel-box{margin-top:22px}}@media(max-width:600px){.showreel-box{border-radius:18px}.showreel-bar{padding:10px 12px}.showreel-tag{font-size:10px;letter-spacing:2px}}`;
+const HOME_CSS_EXTRA = `.home-general .home-top{gap:20px;flex-wrap:wrap}.home-general .vid-wide{max-width:620px;margin:0 auto 20px;position:relative}.home-general .vid-thumb{position:relative;padding:0;display:block;width:100%;cursor:pointer}.home-general .vid-thumb-wide{aspect-ratio:16/9;border-radius:14px}.home-general .vid-thumb img{width:100%;height:100%;object-fit:cover;display:block}.home-general .vid-thumb .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;opacity:0;transition:opacity .15s}.home-general .vid-thumb:hover .play,.home-general .vid-thumb:focus-visible .play{opacity:1}.contact-grid{display:grid;grid-template-columns:1fr;gap:12px;max-width:420px}.contact-item{border:1px solid #5b3a68;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;background:#1c0e26}.contact-item b{font-size:12px;letter-spacing:1px;color:#e0a6ef;text-transform:uppercase}.contact-item span{font-size:14px;color:#f2e8f7;word-break:break-word}.contact-item:hover{border-color:#d866df}@media(hover:none){.home-general .vid-thumb .play{opacity:1;width:30px;height:30px;font-size:10px}}@media(max-width:900px){.site-nav{order:3;width:100%;justify-content:center;gap:18px;font-size:11px;letter-spacing:1px;padding-bottom:6px}.home-general .home-top{gap:10px}.home-general .vid-strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.home-general .vid-wide{max-width:none}}.intro-copy .showreel-box{margin-top:32px}.showreel-box{position:relative;border:1px solid var(--line);border-radius:24px;background:#150a20;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.45)}.showreel-video{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#0d0116;cursor:pointer}.showreel-bar{display:flex;align-items:center;gap:12px;padding:14px 16px;border-top:1px solid #3a2744;background:linear-gradient(90deg,#1d0c2a,#150a20)}.showreel-copy{display:flex;flex-direction:column;gap:5px}.showreel-tag{font-size:11px;letter-spacing:2.5px;color:#e8cdf4}.showreel-sub{font-size:12px;color:#a98ab8}.showreel-sound{margin-inline-start:auto;font:inherit;font-size:13px;font-weight:600;color:#fff;background:linear-gradient(135deg,#a800e2,#d42b94);border:0;border-radius:999px;padding:9px 16px;min-height:38px;display:inline-flex;align-items:center;cursor:pointer}.showreel-sound:hover{filter:brightness(1.08)}@keyframes svcIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}.service-grid.svc-in .service-card{animation:svcIn .55s cubic-bezier(.2,.7,.3,1) both}.service-grid.svc-in .service-card:nth-child(1){animation-delay:.05s}.service-grid.svc-in .service-card:nth-child(2){animation-delay:.22s}.service-grid.svc-in .service-card:nth-child(3){animation-delay:.39s}.service-grid.svc-in .service-card:nth-child(4){animation-delay:.56s}@media(max-width:600px){.intro-copy .showreel-box{margin-top:22px}}@media(max-width:600px){.showreel-box{border-radius:18px}.showreel-bar{padding:10px 12px}.showreel-tag{font-size:10px;letter-spacing:2px}}`;
 
   const [homePlaying, setHomePlaying] = useState(null);
+  const [servicesIn, setServicesIn] = useState(false);
+  const servicesRef = useRef(null);
 
   function openHome(v) {
     const target = library.find((x) => x.category !== "home" && (x.url === v.url || (ytId(x.url) && ytId(x.url) === ytId(v.url))));
@@ -228,6 +295,16 @@ const HOME_CSS_EXTRA = `.home-general .home-top{gap:20px;flex-wrap:wrap}.home-ge
     return out.slice(0, 3);
   }
   useEffect(() => {
+    const el = servicesRef.current;
+    if (!el || servicesIn || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { setServicesIn(true); io.disconnect(); }
+    }, { threshold: 0.25 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [servicesIn]);
+
+  useEffect(() => {
     const go = () => { const id = (location.hash || "").replace("#", ""); if (!id) return; const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
     const timer = setTimeout(go, 150);
     window.addEventListener("hashchange", go);
@@ -248,7 +325,7 @@ const HOME_CSS_EXTRA = `.home-general .home-top{gap:20px;flex-wrap:wrap}.home-ge
       <div className="home-general" dir={ar?'rtl':'ltr'}>
       <header className="home-top"><Link to="/" className="home-name">MOHAMED KBANY</Link><SiteNav ar={ar} /><button className="lang-switch" onClick={switchLanguage}>{ar?'English':'العربية'}</button></header>
       <section className="home-intro">
-        <div className="intro-copy"><h1>{t('Work that fits','أعمال تناسب')}<br/><span>{t('your industry.','مجال عملك.')}</span></h1><p>{t('Video ads, AI content and motion graphics.','إعلانات فيديو ومحتوى بالذكاء الاصطناعي وموشن جرافيك.')}<br/>{t('Choose your industry. Find relevant work.','اختر مجال نشاطك، ثم اختر طريقة التنفيذ.')}</p><div className="intro-actions"><a className="btn primary" href="#existing">{t('Explore work ↓','استكشف الأعمال ↓')}</a><a className="btn" href="/mohamed_kbany.pdf" onClick={downloadCv}>{t('Download CV','تحميل CV')}</a></div><ShowreelBox ar={ar} /></div>
+        <div className="intro-copy"><h1>{t('Work that fits','أعمال تناسب')}<br/><span>{t('your industry.','مجال عملك.')}</span></h1><p>{t('Video ads, AI content and motion graphics.','إعلانات فيديو ومحتوى بالذكاء الاصطناعي وموشن جرافيك.')}<br/>{t('Choose your industry. Find relevant work.','اختر مجال نشاطك، ثم اختر طريقة التنفيذ.')}</p><div className="intro-actions"><a className="btn primary" href="#existing">{t('Explore work ↓','استكشف الأعمال ↓')}</a><a className="btn" href="/mohamed_kbany.pdf" onClick={downloadCv}>{t('Download CV','تحميل CV')}</a></div><ShowreelBox ar={ar} onEnded={() => setServicesIn(true)} /></div>
         <div className="industry-panel"><small>{t('BROWSE BY INDUSTRY','تصفح حسب مجال نشاطك')}</small><h2>{t('What do you sell?','ما مجال نشاطك؟')}</h2><div className="industry-grid">{selectors.map(([key,en,arabic])=><button key={key} onClick={()=>{setSector(key);setSectorVideo(null);setDraftOrder(null);setOrderMsg('');}}>{ar?arabic:en}</button>)}</div></div>
       </section><div className="home-divider" id="existing">{t('Explore my work','استكشف أعمالي')}</div>
       <section className="brands">
@@ -265,10 +342,10 @@ const HOME_CSS_EXTRA = `.home-general .home-top{gap:20px;flex-wrap:wrap}.home-ge
           <div><strong>95%</strong><span>{t('Performance Rate','معدل الأداء')}</span></div>
           <div><strong>250+</strong><span>{t('Happy Clients','عميل سعيد')}</span></div>
         </div>
-      <section className="services" id="services">
+      <section className="services" id="services" ref={servicesRef}>
         <p className="kicker">{t('WHAT I DO','خدماتي')}</p>
         <h3>{t('Services','الخدمات')}</h3>
-        <div className="service-grid">
+        <div className={"service-grid" + (servicesIn ? " svc-in" : "")}>
           {SERVICES.map((s) => (
             <Link key={s.cat} to={`/works/${s.cat}`} className="service-card">
               <img src={s.img} alt={s.title} loading="lazy" />
