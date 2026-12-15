@@ -10,10 +10,25 @@ try {
   if (q.get("track") === "1") localStorage.removeItem("mk_optout");
 } catch (e) {}
 
+// The owner's own visits are kept out of the visitor numbers by design. This
+// switch (off unless he turns it on in the admin panel) records them anyway,
+// tagged ownerDevice, so he can see tracking working without polluting stats.
+export function ownVisitsEnabled() {
+  try { return localStorage.getItem("mk_owner_track") === "1"; } catch (e) { return false; }
+}
+export function setOwnVisitsEnabled(on) {
+  try {
+    if (on) localStorage.setItem("mk_owner_track", "1"); else localStorage.removeItem("mk_owner_track");
+  } catch (e) {}
+}
+export function isOwnerSession() {
+  try { return !!(auth.currentUser?.emailVerified && auth.currentUser.email?.toLowerCase() === ADMIN_EMAIL); } catch (e) { return false; }
+}
+
 export function trackingDisabled() {
   try {
-    if (auth.currentUser?.emailVerified && auth.currentUser.email?.toLowerCase() === ADMIN_EMAIL) return true;
     if (window.location.pathname === "/owner-access" || window.location.hostname === "mk-admin-7f3a9c.vercel.app") return true;
+    if (isOwnerSession()) return !ownVisitsEnabled();
     return localStorage.getItem("mk_optout") === "1";
   } catch (e) {
     return false;
@@ -55,7 +70,7 @@ function saveTraffic(state) {
 }
 function trafficFields() {
   const state = trafficState(); saveTraffic(state);
-  return { sessionId: state.id, trackingVersion: TRACKING_VERSION, trafficStatus: state.quarantined ? "quarantined" : "normal", ...campaignFields() };
+  return { sessionId: state.id, trackingVersion: TRACKING_VERSION, trafficStatus: state.quarantined ? "quarantined" : "normal", ...(isOwnerSession() ? { ownerDevice: true } : {}), ...campaignFields() };
 }
 export function trackVideoOpen(v) {
   if (trackingDisabled()) return;
@@ -163,6 +178,7 @@ export function logEvent(type, extra = {}) {
 // purged by the sweep, so they never accumulate as visible noise.
 export function notify(type, title, message, icon, extra = {}) {
   if (trackingDisabled()) return;
+  if (isOwnerSession()) return; // his own test visits never ring the notification bell
   addDoc(collection(db, "notifications"), {
     type,
     title,
