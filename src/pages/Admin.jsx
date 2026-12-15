@@ -8,7 +8,8 @@ import {
   collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, setDoc, deleteField,
 } from "firebase/firestore";
 import { thumb, ytId, thumbFallback } from "../youtube";
-import { setTrackingOptOut } from "../analytics";
+import { setTrackingOptOut, setOwnVisitsEnabled } from "../analytics";
+import { setOwnerToolsEnabled } from "../ownerTools";
 
 
 function getAudioCtx() {
@@ -80,7 +81,7 @@ const OWNER_VISITORS = new Set(["v_twr65nxgfxhmxdzhpeo", "v_z8g8zooahomxe0vihi"]
 const REAL_ENGAGEMENT = new Set(["video_open", "video_view", "video_watch", "video_play", "brand_open", "cv_download"]);
 function todayNumbers(events, now) {
   const key = cairoDay(now);
-  const accepted = acceptedEvents(events).filter((e) => e.createdAt && !OWNER_VISITORS.has(e.visitorId));
+  const accepted = acceptedEvents(events).filter((e) => e.createdAt && !e.ownerDevice && !OWNER_VISITORS.has(e.visitorId));
   const engaged = new Set(accepted.filter((e) => REAL_ENGAGEMENT.has(e.type)).map((e) => e.visitorId));
   const allVisits = accepted.filter((e) => e.type === "visit");
   const bots = new Set();
@@ -183,6 +184,8 @@ const ICONS = {
   sound: "M11 5L6 9H3v6h3l5 4zM15 9a4 4 0 010 6M18 6a8 8 0 010 12",
   logout: "M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9",
   cv: "M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M12 18v-6M9 15l3 3 3-3",
+  tools: "M14 6l4 4-9 9H5v-4zM13 3l8 8",
+  eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6",
 };
 
 function BarChart({ data, label }) {
@@ -263,7 +266,8 @@ function AnalyticsView({ events, videos, logos, cvViews, refreshedAt }) {
   // deletes them from Firestore. A visitor with ANY engagement is never a bot.
   const botIds = computeBotIds(events);
   const quarantined = quarantinedSessions(events);
-  const shown = acceptedEvents(events).filter((e) => !botIds.has(e.visitorId));
+  const shown = acceptedEvents(events).filter((e) => !botIds.has(e.visitorId) && !e.ownerDevice);
+  const ownEvents = events.filter((e) => e.ownerDevice).sort((a, b) => tsOf(b) - tsOf(a)).slice(0, 12);
   const visits = shown.filter((e) => e.type === "visit");
   const todayKey = dayKey(now);
   const monthKey = todayKey.slice(0, 7);
@@ -367,6 +371,18 @@ function AnalyticsView({ events, videos, logos, cvViews, refreshedAt }) {
           return <details key={id}><summary>{flag?.visitorId || rows[0]?.visitorId} · {opens.length} openings · {flag?.reason || "Fast opening burst"} · pending review</summary><p className="muted">Session {id}</p>{opens.map(e => <p key={e.id}>{new Date(tsOf(e)).toLocaleString()} · {e.title || e.videoId}</p>)}</details>;
         })}
         {!quarantined.size && <p className="muted">No flagged sessions.</p>}
+      </div>
+      <div className="panel">
+        <h4>Your own visits (not counted)</h4>
+        <p className="muted">Recorded only while "Count my visits" is On in the menu, and always left out of the visitor numbers.</p>
+        {ownEvents.length === 0 && <p className="muted">Nothing recorded. Turn on "Count my visits", then open the site in this browser.</p>}
+        {ownEvents.map((e) => (
+          <div key={e.id} className="feed-row">
+            <span className="feed-icon">{icon[e.type] || "•"}</span>
+            <span className="feed-text">{text(e)}</span>
+            <span className="feed-time">{relTime(tsOf(e))}</span>
+          </div>
+        ))}
       </div>
       <div className="panel">
         <h4>Recent activity</h4>
@@ -835,6 +851,12 @@ function Dashboard({ user }) {
   const [soundOn, setSoundOn] = useState(() => {
     try { return localStorage.getItem("mk_admin_sound") !== "0"; } catch (e) { return true; }
   });
+  const [ownerTools, setOwnerToolsState] = useState(() => {
+    try { return localStorage.getItem("mk_owner_tools") === "1"; } catch (e) { return false; }
+  });
+  const [ownVisits, setOwnVisitsState] = useState(() => {
+    try { return localStorage.getItem("mk_owner_track") === "1"; } catch (e) { return false; }
+  });
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   function showToast(msg) {
@@ -997,6 +1019,12 @@ function Dashboard({ user }) {
           </button>
           <button className="side-btn" onClick={() => { setSoundOn(!soundOn); if (!soundOn) setTimeout(playDing, 50); }}>
             <Icn d={ICONS.sound} />Sound: {soundOn ? "On" : "Off"}
+          </button>
+          <button className="side-btn" onClick={() => { const v = !ownerTools; setOwnerToolsState(v); setOwnerToolsEnabled(v); }}>
+            <Icn d={ICONS.tools} />Owner tools: {ownerTools ? "On" : "Off"}
+          </button>
+          <button className="side-btn" onClick={() => { const v = !ownVisits; setOwnVisitsState(v); setOwnVisitsEnabled(v); }}>
+            <Icn d={ICONS.eye} />Count my visits: {ownVisits ? "On" : "Off"}
           </button>
           <button className="side-btn" onClick={() => reload()}><Icn d={ICONS.refresh} />Refresh</button>
           <button className="side-btn logout-btn" onClick={() => signOut(auth)}><Icn d={ICONS.logout} />Logout</button>
