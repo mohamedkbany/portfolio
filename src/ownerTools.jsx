@@ -11,9 +11,30 @@ export function isOwnerUser(u) {
   return !!(u && u.emailVerified && u.email && u.email.toLowerCase() === ADMIN_EMAIL);
 }
 
+// Owner tools (reorder arrows, delete buttons, the sector strip) stay OFF even
+// for a signed-in owner until they are switched on deliberately from the admin
+// panel. Signing in alone must never put editing controls on the public site.
+const TOOLS_KEY = "mk_owner_tools";
+export function ownerToolsEnabled() {
+  try { return localStorage.getItem(TOOLS_KEY) === "1"; } catch (e) { return false; }
+}
+export function setOwnerToolsEnabled(on) {
+  try {
+    if (on) localStorage.setItem(TOOLS_KEY, "1"); else localStorage.removeItem(TOOLS_KEY);
+    window.dispatchEvent(new Event("mk-owner-tools"));
+  } catch (e) {}
+}
+
 export function useOwner() {
-  const [owner, setOwner] = useState(isOwnerUser(auth.currentUser));
-  useEffect(() => onAuthStateChanged(auth, (u) => setOwner(isOwnerUser(u))), []);
+  const read = () => isOwnerUser(auth.currentUser) && ownerToolsEnabled();
+  const [owner, setOwner] = useState(read);
+  useEffect(() => {
+    const update = () => setOwner(read());
+    const unsub = onAuthStateChanged(auth, update);
+    window.addEventListener("mk-owner-tools", update);
+    window.addEventListener("storage", update);
+    return () => { unsub(); window.removeEventListener("mk-owner-tools", update); window.removeEventListener("storage", update); };
+  }, []);
   return owner;
 }
 
