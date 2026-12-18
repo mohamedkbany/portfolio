@@ -5,11 +5,12 @@ import { Link } from "react-router-dom";
 import { db, auth, googleProvider, ADMIN_EMAIL, CV_DOC } from "../firebase";
 import { signInWithPopup, signInWithCredential, GoogleAuthProvider, signOut, onAuthStateChanged } from "firebase/auth";
 import {
-  collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, setDoc, deleteField,
+  collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, setDoc, deleteField, writeBatch,
 } from "firebase/firestore";
 import { thumb, ytId, thumbFallback } from "../youtube";
 import { setTrackingOptOut, setOwnVisitsEnabled } from "../analytics";
 import { setOwnerToolsEnabled } from "../ownerTools";
+import { INDUSTRIES, ORDER_DOC_ID, industryOrder, sectorList } from "../sectors";
 
 
 function getAudioCtx() {
@@ -185,6 +186,7 @@ const ICONS = {
   logout: "M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9",
   cv: "M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M12 18v-6M9 15l3 3 3-3",
   tools: "M14 6l4 4-9 9H5v-4zM13 3l8 8",
+  order: "M4 7h10M4 12h7M4 17h4M17 15l3 3 3-3",
   eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6",
 };
 
@@ -630,6 +632,8 @@ function LogosManager({ logos, reload, setMsg, msg }) {
                   <div key={vi} className="vid-input-row">
                     {thumb(u) && <img src={thumb(u)} onError={thumbFallback} alt="" />}
                     <input value={u} onChange={(e) => setEditVids(editVids.map((x, xi) => xi === vi ? e.target.value : x))} />
+                    <button className="btn" onClick={() => setEditVids(moveIn(editVids, vi, -1))} disabled={vi === 0} aria-label="Move up">↑</button>
+                    <button className="btn" onClick={() => setEditVids(moveIn(editVids, vi, 1))} disabled={vi === editVids.length - 1} aria-label="Move down">↓</button>
                     <button className="btn" onClick={() => setEditVids(editVids.filter((_, xi) => xi !== vi))}>✕</button>
                   </div>
                 ))}
@@ -836,6 +840,204 @@ function CvManager({ cv, reload, msg, setMsg }) {
   );
 }
 
+// Ordering: every list that shows videos on the site, the industry buttons, and
+// the videos inside each industry. The arrows change a draft; Save writes it.
+// What is saved is what a visitor sees, and it survives a reload.
+const ORDER_SECTIONS = [
+  { key: "home", label: "Home — A Selection of My Work", cat: "home" },
+  { key: "ai:short", label: "AI — Short videos", cat: "ai", type: "short" },
+  { key: "ai:long", label: "AI — Long videos", cat: "ai", type: "long" },
+  { key: "motion", label: "Motion", cat: "motion" },
+  { key: "editing", label: "Video Editing", cat: "editing" },
+  { key: "tv", label: "TV & Broadcast", cat: "tv" },
+];
+// The home page keeps this one card first for every visitor, so it is not movable here.
+const PINNED_YT = "po4fm-j5pt8";
+
+const orderNum = (v) => (typeof v.order === "number" ? v.order : Number(v.order) || 0);
+
+function sectionList(videos, s) {
+  return videos
+    .filter((v) => !v.id.startsWith("_") && !v.deleted && v.category === s.cat && (!s.type || (v.type || "short") === s.type))
+    .sort((a, b) => orderNum(a) - orderNum(b));
+}
+
+function moveIn(list, index, dir) {
+  const j = index + dir;
+  if (j < 0 || j >= list.length) return list;
+  const next = [...list];
+  [next[index], next[j]] = [next[j], next[index]];
+  return next;
+}
+
+function OrderManager({ videos, reload, setMsg, msg }) {
+  const [tab, setTab] = useState("sections");
+  const [sect, setSect] = useState("home");
+  const [drafts, setDrafts] = useState({});
+  const [sectorKey, setSectorKey] = useState(INDUSTRIES[0].key);
+  const [sectorDraft, setSectorDraft] = useState(null);
+  const [indDraft, setIndDraft] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const orderDoc = videos.find((v) => v.id === ORDER_DOC_ID) || {};
+  const def = ORDER_SECTIONS.find((s) => s.key === sect) || ORDER_SECTIONS[0];
+  const full = sectionList(videos, def);
+  const pinned = def.key === "home" ? full.find((v) => ytId(v.url) === PINNED_YT) : null;
+  const autoList = pinned ? full.filter((v) => v !== pinned) : full;
+  const list = drafts[def.key] || autoList;
+  const dirty = !!drafts[def.key];
+  const sectors = orderDoc.sectors || {};
+  const sectorItems = sectorDraft || sectorList(videos, sectorKey, sectors[sectorKey]);
+  const industries = indDraft || industryOrder(orderDoc.industries);
+  const sectorDirty = !!sectorDraft;
+  const indDirty = !!indDraft;
+  const sectorName = (k) => (INDUSTRIES.find((x) => x.key === k) || { en: k }).en;
+
+  function setList(next) { setDrafts((d) => ({ ...d, [def.key]: next })); setMsg(""); }
+  function discardSection() { setDrafts((d) => { const n = { ...d }; delete n[def.key]; return n; }); setMsg(""); }
+
+  async function saveSection() {
+    if (busy) return;
+    setBusy(true); setMsg("");
+    try {
+      // Reuse the order numbers this list already holds, so the other format in
+      // the same category (AI short next to AI long) keeps its own positions.
+      const values = list.map(orderNum).sort((a, b) => a - b);
+      const distinct = new Set(values).size === values.length;
+      const targets = distinct ? values : values.map((_, i) => (values[0] || 0) + i);
+      const ops = list.map((v, i) => ({ v, order: targets[i] })).filter(({ v, order }) => orderNum(v) !== order);
+      if (!ops.length) { setMsg("Nothing to save yet — move a video first."); setBusy(false); return; }
+      const batch = writeBatch(db);
+      ops.forEach(({ v, order }) => batch.update(doc(db, "videos", v.id), { order }));
+      await batch.commit();
+      setDrafts({});
+      setMsg("Saved. Visitors see this order now.");
+      reload();
+    } catch (e) { setMsg("Could not save: " + (e.message || "unknown error")); }
+    setBusy(false);
+  }
+
+  async function saveSector() {
+    if (busy) return;
+    setBusy(true); setMsg("");
+    try {
+      const next = { ...sectors, [sectorKey]: sectorItems.map((v) => v.id) };
+      await setDoc(doc(db, "videos", ORDER_DOC_ID), { category: "_order", sectors: next }, { merge: true });
+      setSectorDraft(null);
+      setMsg("Saved. " + sectorName(sectorKey) + " shows this order to visitors now.");
+      reload();
+    } catch (e) { setMsg("Could not save: " + (e.message || "unknown error")); }
+    setBusy(false);
+  }
+
+  async function saveIndustries() {
+    if (busy) return;
+    setBusy(true); setMsg("");
+    try {
+      await setDoc(doc(db, "videos", ORDER_DOC_ID), { category: "_order", industries }, { merge: true });
+      setIndDraft(null);
+      setMsg("Saved. The industry buttons show this order to visitors now.");
+      reload();
+    } catch (e) { setMsg("Could not save: " + (e.message || "unknown error")); }
+    setBusy(false);
+  }
+
+  return (
+    <div>
+      <div className="view-head"><h3><span className="head-icon"><Icn d={ICONS.order} /></span>Order</h3><span className="muted">Arrows move a card · Save makes it live</span></div>
+      <p className="muted">Every list that shows videos, in the order visitors get it. Home keeps its fixed first card and still shuffles the rest for visitors.</p>
+      <div className="cat-tabs">
+        <button className={tab === "sections" ? "tab active" : "tab"} onClick={() => { setTab("sections"); setMsg(""); }}>Sections</button>
+        <button className={tab === "industries" ? "tab active" : "tab"} onClick={() => { setTab("industries"); setMsg(""); }}>Industries</button>
+      </div>
+
+      {tab === "sections" && (
+        <div>
+          <div className="cat-tabs">
+            {ORDER_SECTIONS.map((s) => (
+              <button key={s.key} className={s.key === sect ? "tab active" : "tab"} onClick={() => { setSect(s.key); setMsg(""); }}>{s.label} ({sectionList(videos, s).length})</button>
+            ))}
+          </div>
+          {pinned && (
+            <div className="order-row">
+              {thumb(pinned.url) && <img src={thumb(pinned.url)} onError={thumbFallback} alt="" />}
+              <span className="order-num">1</span>
+              <span className="order-title">{pinned.title || "Fixed first card"}</span>
+              <span className="order-pinned">Fixed first card on home · not movable</span>
+            </div>
+          )}
+          {list.map((v, i) => (
+            <div key={v.id} className="order-row">
+              {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt="" />}
+              <span className="order-num">{i + 1}</span>
+              <span className="order-title">{v.title || ytId(v.url) || v.id}</span>
+              <span className="order-tools">
+                <button className="btn" onClick={() => setList(moveIn(list, i, -1))} disabled={i === 0} aria-label="Move up">↑</button>
+                <button className="btn" onClick={() => setList(moveIn(list, i, 1))} disabled={i === list.length - 1} aria-label="Move down">↓</button>
+              </span>
+            </div>
+          ))}
+          {list.length === 0 && <p className="muted">No videos in this section yet.</p>}
+          <div className="order-actions">
+            <button className="btn primary" onClick={saveSection} disabled={busy || !dirty}>{busy ? "Saving…" : "Save order"}</button>
+            <button className="btn" onClick={discardSection} disabled={!dirty}>Discard changes</button>
+            {msg && <span className="muted">{msg}</span>}
+          </div>
+        </div>
+      )}
+
+      {tab === "industries" && (
+        <div>
+          <div className="panel">
+            <h4>The industry buttons (the “What do you sell?” box)</h4>
+            {industries.map((k, i) => (
+              <div key={k} className="order-row">
+                <span className="order-num">{i + 1}</span>
+                <span className="order-title">{sectorName(k)} <span className="muted">· {sectorList(videos, k, sectors[k]).length} videos</span></span>
+                <span className="order-tools">
+                  <button className="btn" onClick={() => { setIndDraft(moveIn(industries, i, -1)); setMsg(""); }} disabled={i === 0} aria-label="Move up">↑</button>
+                  <button className="btn" onClick={() => { setIndDraft(moveIn(industries, i, 1)); setMsg(""); }} disabled={i === industries.length - 1} aria-label="Move down">↓</button>
+                  <button className="btn" onClick={() => { setSectorKey(k); setSectorDraft(null); setMsg(""); }}>Videos</button>
+                </span>
+              </div>
+            ))}
+            <div className="order-actions">
+              <button className="btn primary" onClick={saveIndustries} disabled={busy || !indDirty}>{busy ? "Saving…" : "Save button order"}</button>
+              <button className="btn" onClick={() => { setIndDraft(null); setMsg(""); }} disabled={!indDirty}>Discard changes</button>
+            </div>
+          </div>
+
+          <div className="panel">
+            <h4>Videos inside “{sectorName(sectorKey)}”</h4>
+            <p className="muted">The list a visitor sees after tapping that industry button.</p>
+            <div className="cat-tabs">
+              {industries.map((k) => (
+                <button key={k} className={k === sectorKey ? "tab active" : "tab"} onClick={() => { setSectorKey(k); setSectorDraft(null); setMsg(""); }}>{sectorName(k)}</button>
+              ))}
+            </div>
+            {sectorItems.map((v, i) => (
+              <div key={v.id} className="order-row">
+                {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt="" />}
+                <span className="order-num">{i + 1}</span>
+                <span className="order-title">{v.title || ytId(v.url) || v.id}</span>
+                <span className="order-tools">
+                  <button className="btn" onClick={() => { setSectorDraft(moveIn(sectorItems, i, -1)); setMsg(""); }} disabled={i === 0} aria-label="Move up">↑</button>
+                  <button className="btn" onClick={() => { setSectorDraft(moveIn(sectorItems, i, 1)); setMsg(""); }} disabled={i === sectorItems.length - 1} aria-label="Move down">↓</button>
+                </span>
+              </div>
+            ))}
+            <div className="order-actions">
+              <button className="btn primary" onClick={saveSector} disabled={busy || !sectorDirty}>{busy ? "Saving…" : "Save industry order"}</button>
+              <button className="btn" onClick={() => { setSectorDraft(null); setMsg(""); }} disabled={!sectorDirty}>Discard changes</button>
+              {msg && <span className="muted">{msg}</span>}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Dashboard({ user }) {
   const [view, setView] = useState("analytics");
   const [videos, setVideos] = useState([]);
@@ -994,6 +1196,7 @@ function Dashboard({ user }) {
     ["analytics", "Analytics"],
     ["logos", "Logos"],
     ["videos", "Video Manager"],
+    ["order", "Order"],
     ["vanalytics", "Video Analytics"],
     ["cv", "CV"],
   ];
@@ -1050,6 +1253,7 @@ function Dashboard({ user }) {
             {view === "vanalytics" && <VideoAnalytics videos={videos} events={acceptedEvents(events)} refreshedAt={refreshedAt} />}
             {view === "logos" && <LogosManager logos={logos} reload={reload} setMsg={setMsg} msg={msg} />}
             {view === "videos" && <VideoManager videos={videos} reload={reload} setMsg={setMsg} msg={msg} />}
+            {view === "order" && <OrderManager videos={videos} reload={reload} setMsg={setMsg} msg={msg} />}
             {view === "cv" && <CvManager cv={cvDoc} reload={reload} msg={msg} setMsg={setMsg} />}
           </>
         )}
