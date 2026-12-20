@@ -6,27 +6,27 @@
     },
     {
       "source": "/works",
-      "destination": "/share-shells/works.html"
+      "destination": "/works/index.html"
     },
     {
       "source": "/works/ai",
-      "destination": "/share-shells/works-ai.html"
+      "destination": "/works/ai/index.html"
     },
     {
       "source": "/works/motion",
-      "destination": "/share-shells/works-motion.html"
+      "destination": "/works/motion/index.html"
     },
     {
       "source": "/works/editing",
-      "destination": "/share-shells/works-editing.html"
+      "destination": "/works/editing/index.html"
     },
     {
       "source": "/works/tv",
-      "destination": "/share-shells/works-tv.html"
+      "destination": "/works/tv/index.html"
     },
     {
       "source": "/(.*)",
-      "destination": "/index.html"
+      "destination": "/app-shell.html"
     }
   ],
   "headers": [
