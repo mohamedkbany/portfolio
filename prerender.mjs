@@ -77,16 +77,22 @@ function startServer() {
 }
 
 async function renderRoutes() {
-  const puppeteer = (await import('puppeteer')).default;
+  const puppeteer = (await import('puppeteer-core')).default;
   const { server, port } = await startServer();
   const out = new Map();
   let browser;
   try {
-    browser = await puppeteer.launch({
-      headless: true,
-      executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--hide-scrollbars', '--disable-gpu'],
-    });
+    // Local runs use a normal Chrome; on the build machine the bundled
+    // Chromium from @sparticuz/chromium carries the system libraries the
+    // build image does not have.
+    const args = ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--hide-scrollbars', '--disable-gpu'];
+    let executablePath = process.env.PUPPETEER_EXECUTABLE_PATH;
+    if (!executablePath) {
+      const chromium = (await import('@sparticuz/chromium')).default;
+      executablePath = await chromium.executablePath();
+      args.push(...chromium.args);
+    }
+    browser = await puppeteer.launch({ headless: true, executablePath, args });
     for (const page of pages) {
       const tab = await browser.newPage();
       await tab.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
