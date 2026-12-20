@@ -77,8 +77,11 @@ export default function Works() {
 
   return (
     <section className="works">
+      {/* The page title is the page's h1 for search; these rules keep it
+          exactly the size and spacing the h3 had. */}
+      <style>{`.works h1{font-size:48px;margin:33px 0 48px}@media(max-width:650px){.works h1{font-size:36px}}`}</style>
       <div className="works-top"><Link to="/" className="back-btn">← Back</Link><SiteNav /></div>
-      <h3>{{ai:"AI Works",motion:"Motion Works",editing:"Editing Works",tv:"TV & Broadcast Works"}[cat]}</h3>
+      <h1>{{ai:"AI Works",motion:"Motion Works",editing:"Editing Works",tv:"TV & Broadcast Works"}[cat]}</h1>
       <div className="category-links">
         {CATS.map((c) => (
           <Link key={c.key} to={`/works/${c.key}`} className={c.key === cat ? "tab active" : "tab"}>{c.label}</Link>
