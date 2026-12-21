@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, Link, NavLink, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { auth, ADMIN_EMAIL } from "./firebase";
 import OwnerNotifications from "./OwnerNotifications";
@@ -139,6 +139,39 @@ function PageMetadata() {
   return null;
 }
 
+// Arabic lives on its own URLs (/ar, /ar/works/ai ...) so Google can index it.
+// A visitor whose browser or saved choice is Arabic, landing on an English URL
+// from an old link, is moved to the matching Arabic page once.
+const AR_PATHS = {
+  "/": "/ar",
+  "/works": "/ar/works",
+  "/works/ai": "/ar/works/ai",
+  "/works/motion": "/ar/works/motion",
+  "/works/editing": "/ar/works/editing",
+  "/works/tv": "/ar/works/tv",
+};
+
+function ArabicRedirect() {
+  const { pathname, search, hash } = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (pathname === "/ar" || pathname.startsWith("/ar/")) return;
+    const to = AR_PATHS[pathname];
+    if (!to) return;
+    let saved = null;
+    try { saved = localStorage.getItem("mk_language"); } catch (e) {}
+    const asked = new URLSearchParams(search).get("lang");
+    const browserAr = (((navigator.languages && navigator.languages[0]) || navigator.language || "en") + "").toLowerCase().startsWith("ar");
+    const want = asked === "ar" || asked === "en" ? asked : saved === "ar" || saved === "en" ? saved : browserAr ? "ar" : "en";
+    if (want !== "ar") return;
+    const q = new URLSearchParams(search);
+    q.delete("lang");
+    const qs = q.toString();
+    navigate(to + (qs ? "?" + qs : "") + hash, { replace: true });
+  }, [pathname, search, hash, navigate]);
+  return null;
+}
+
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
   useEffect(() => {
@@ -166,7 +199,7 @@ export default function App() {
   if (!authReady) return null;
   if (window.location.hash.includes("id_token=")) return <Admin />;
   return (
-    <BrowserRouter><PageMetadata />
+    <BrowserRouter><PageMetadata /><ArabicRedirect />
       {!isAdminHost && window.location.pathname !== "/owner-access" && <OwnerNotifications />}
       <Routes>
         {isAdminHost && <Route path="*" element={<Admin />} />}
@@ -178,8 +211,11 @@ export default function App() {
             <>
               <Routes>
                 <Route path="/" element={<><main><Home /></main><WhatsAppFloat /><AdminPill /></>} />
-                <Route path="/works" element={<Navigate to="/works/ai" replace />} />
+                <Route path="/ar" element={<><main><Home ar /></main><WhatsAppFloat /><AdminPill /></>} />
+                <Route path="/works" element={<><Works hub /><WhatsAppFloat /><AdminPill /></>} />
+                <Route path="/ar/works" element={<><Works hub ar /><WhatsAppFloat /><AdminPill /></>} />
                 <Route path="/works/:cat" element={<><Works /><WhatsAppFloat /><AdminPill /></>} />
+                <Route path="/ar/works/:cat" element={<><Works ar /><WhatsAppFloat /><AdminPill /></>} />
               </Routes>
             </>
           }
