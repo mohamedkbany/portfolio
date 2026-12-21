@@ -25,6 +25,30 @@
       "destination": "/works/tv/index.html"
     },
     {
+      "source": "/ar",
+      "destination": "/ar/index.html"
+    },
+    {
+      "source": "/ar/works",
+      "destination": "/ar/works/index.html"
+    },
+    {
+      "source": "/ar/works/ai",
+      "destination": "/ar/works/ai/index.html"
+    },
+    {
+      "source": "/ar/works/motion",
+      "destination": "/ar/works/motion/index.html"
+    },
+    {
+      "source": "/ar/works/editing",
+      "destination": "/ar/works/editing/index.html"
+    },
+    {
+      "source": "/ar/works/tv",
+      "destination": "/ar/works/tv/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/app-shell.html"
     }
