@@ -8,6 +8,11 @@
 // over in the browser exactly as before; the markup only makes the server's
 // HTML carry the page text (title, section name, video titles).
 //
+// Each page is prerendered once per language: the English page at its own path
+// and the Arabic page at the same path under /ar. The two are declared to
+// Google as translations of each other with hreflang, and each one carries its
+// own lang/dir, title and description.
+//
 // If the browser cannot run (build machine problem), the build still succeeds:
 // each route falls back to the plain shell with its own title/description/
 // canonical, which is what the site served before.
@@ -24,18 +29,24 @@ const escape = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').repla
 
 function headTags(page) {
   const t = escape(page.title), d = escape(page.description), url = BASE + page.path;
+  const en = BASE + (page.lang === 'en' ? page.path : page.alt);
+  const ar = BASE + (page.lang === 'ar' ? page.path : page.alt);
   return `<title>${t}</title>
 <meta name="description" content="${d}" />
 <link rel="canonical" href="${url}" />
+<link rel="alternate" hreflang="en" href="${en}" />
+<link rel="alternate" hreflang="ar" href="${ar}" />
+<link rel="alternate" hreflang="x-default" href="${en}" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Mohamed Kbany" />
+<meta property="og:locale" content="${page.lang === 'ar' ? 'ar_AR' : 'en_US'}" />
 <meta property="og:title" content="${t}" />
 <meta property="og:description" content="${d}" />
 <meta property="og:url" content="${url}" />
 <meta property="og:image" content="${BASE}/portfolio-share-v1.jpg" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="Mohamed Kbany, Video Editing, AI Films and Motion Graphics" />
+<meta property="og:image:alt" content="${page.lang === 'ar' ? 'محمد القباني، مونتاج وإعلانات بالذكاء الاصطناعي وموشن جرافيك' : 'Mohamed Kbany, Video Editing, AI Films and Motion Graphics'}" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="${t}" />
 <meta name="twitter:description" content="${d}" />
@@ -48,17 +59,17 @@ function withHead(html, page) {
     .replace(/<title>[\s\S]*?<\/title>/i, '')
     .replace(/<meta name="description"[^>]*>/i, '')
     .replace(/<link rel="canonical"[^>]*>/gi, '')
-    .replace(/<meta (?:property|name)="(?:og|twitter):[^"]*"[^>]*>/gi, '');
-  return cleaned.replace('</head>', headTags(page) + '\n</head>');
+    .replace(/<link rel="alternate"[^>]*>/gi, '')
+    .replace(/<meta (?:property|name)="(?:og|twitter):[^"]*"[^>]*>/gi, '')
+    .replace(/<html[^>]*>/i, '');
+  const lang = page.lang === 'ar' ? 'ar' : 'en';
+  return cleaned.replace('</head>', headTags(page) + '\n</head>')
+    .replace(/<!doctype html>/i, `<!doctype html>\n<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">`);
 }
 
-// The home page exists in Arabic and English, chosen in the browser before the
-// first render. The prerendered text is the English page (the HTML's own
-// language), so an Arabic visitor would see a flash of English. This clears the
-// prerendered markup for them before the first paint; React renders the Arabic
-// page immediately after, exactly as it does today. Google (English) keeps the
-// text.
-const HOME_GUARD = `<script>(function(){try{var q=new URLSearchParams(location.search),saved=null;try{saved=localStorage.getItem('mk_language');}catch(e){}var ok=['ar','en'];var l=ok.indexOf(q.get('lang'))>-1?q.get('lang'):(ok.indexOf(saved)>-1?saved:(((navigator.languages&&navigator.languages[0])||navigator.language||'en').toLowerCase().indexOf('ar')===0?'ar':'en'));document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';if(l==='ar'){var r=document.getElementById('root');if(r)r.textContent='';}}catch(e){}})();</script>`;
+// The page language comes from the URL (/ar/... is Arabic), so set it before the
+// first paint: the CSS needs dir=rtl on the very first frame, not after React.
+const LANG_GUARD = `<script>(function(){try{var p=location.pathname,ar=p==='/ar'||p.indexOf('/ar/')===0;document.documentElement.lang=ar?'ar':'en';document.documentElement.dir=ar?'rtl':'ltr';}catch(e){}})();</script>`;
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain', '.xml': 'application/xml', '.woff2': 'font/woff2' };
 
@@ -85,7 +96,7 @@ async function renderRoutes() {
     // Local runs use a normal Chrome; on the build machine the bundled
     // Chromium from @sparticuz/chromium carries the system libraries the
     // build image does not have.
-    const args = ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--hide-scrollbars', '--disable-gpu'];
+    const args = ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--hide-scrollbars', '--disable-gpu', '--lang=en-US'];
     let executablePath = process.env.PUPPETEER_EXECUTABLE_PATH;
     if (!executablePath) {
       const chromium = (await import('@sparticuz/chromium')).default;
@@ -104,7 +115,7 @@ async function renderRoutes() {
       }, { timeout: 45000 });
       // Wait for the page's own data (videos, brand logos) to be on the page:
       // the shell renders before Firestore answers.
-      const ready = page.path === '/'
+      const ready = page.path === '/' || page.path === '/ar'
         ? () => document.querySelectorAll('.logo-row .brand-card').length > 0 && document.querySelectorAll('.vid-strip .vid-thumb').length > 0
         : () => !!document.querySelector('.gallery .card:not(.skeleton)') && !document.querySelector('.gallery .skeleton');
       await tab.waitForFunction(ready, { timeout: 45000 }).catch(() => {});
@@ -125,6 +136,10 @@ async function renderRoutes() {
   return out;
 }
 
+function outFile(p) {
+  return p === '/' ? path.join(DIST, 'index.html') : path.join(DIST, p.slice(1), 'index.html');
+}
+
 async function main() {
   const built = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
   // Every path that is not a prerendered page (the admin app, unknown URLs)
@@ -141,15 +156,16 @@ async function main() {
   for (const page of pages) {
     const body = rendered.get(page.path);
     let html = withHead(body || built, page);
-    if (page.path === '/' && body) html = html.replace('</body>', HOME_GUARD + '\n</body>');
-    const file = page.path === '/' ? path.join(DIST, 'index.html') : path.join(DIST, page.path.slice(1), 'index.html');
+    if (body) html = html.replace('</body>', LANG_GUARD + '\n</body>');
+    const file = outFile(page.path);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, html);
-    console.log(`${page.path} -> ${file} (${body ? Math.round(html.length / 1024) + ' KB' : 'no prerender'})`);
+    console.log(`${page.path} (${page.lang}) -> ${file} (${body ? Math.round(html.length / 1024) + ' KB' : 'no prerender'})`);
   }
 
-  // sitemap.xml for Google Search Console: one entry per public page.
-  const urls = pages.map((p) => `  <url><loc>${BASE}${p.path}</loc><changefreq>weekly</changefreq><priority>${p.path === '/' ? '1.0' : '0.8'}</priority></url>`).join('\n');
+  // sitemap.xml for Google Search Console: one entry per public page, both
+  // languages. hreflang pairs live in the page head.
+  const urls = pages.map((p) => `  <url><loc>${BASE}${p.path}</loc><changefreq>weekly</changefreq><priority>${p.path === '/' || p.path === '/ar' ? '1.0' : '0.8'}</priority></url>`).join('\n');
   fs.writeFileSync(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
   console.log('dist/sitemap.xml');
 }
