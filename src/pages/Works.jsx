@@ -9,15 +9,22 @@ import { WA, SiteNav } from "../App";
 import { useOwner, OwnerBar, CardControls } from "../ownerTools";
 
 const CATS = [
-  { key: "ai", label: "AI Creative Solutions" },
-  { key: "motion", label: "Motion Magic" },
-  { key: "editing", label: "Video Editing" },
-  { key: "tv", label: "TV & Broadcast" },
+  { key: "ai", en: "AI Creative Solutions", ar: "حلول إبداعية بالذكاء الاصطناعي" },
+  { key: "motion", en: "Motion Magic", ar: "موشن جرافيك" },
+  { key: "editing", en: "Video Editing", ar: "مونتاج الفيديو" },
+  { key: "tv", en: "TV & Broadcast", ar: "تلفزيون وبث" },
 ];
+
+const TITLES = {
+  ai: ["AI Works", "أعمال الذكاء الاصطناعي"],
+  motion: ["Motion Works", "أعمال الموشن جرافيك"],
+  editing: ["Editing Works", "أعمال المونتاج"],
+  tv: ["TV & Broadcast Works", "أعمال التلفزيون والبث"],
+};
 
 const PAGE_SIZE = 24;
 
-export default function Works() {
+export default function Works({ ar = false, hub = false }) {
   const { cat = "ai" } = useParams();
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -27,11 +34,21 @@ export default function Works() {
   const owner = useOwner();
   const [allRaw, setAllRaw] = useState([]);
   const [search] = useSearchParams();
+  const t = (en, arabic) => (ar ? arabic : en);
   const formats = ["short", "long"].filter(type => videos.some(v => v.category === cat && (v.type || "short") === type));
   const activeKind = formats.includes(kind) ? kind : formats[0];
   const categoryVideos = videos.filter(v => v.category === cat);
   const shownList = videos.filter(v => v.category === cat && (v.type || "short") === activeKind);
   const visible = shownList.slice(0, shown);
+
+  // The URL decides the language, so the document follows it: the CSS and the
+  // shared WhatsApp button both read lang/dir from here.
+  useEffect(() => {
+    document.documentElement.lang = ar ? "ar" : "en";
+    document.documentElement.dir = ar ? "rtl" : "ltr";
+    try { window.dispatchEvent(new Event("mk-lang")); } catch (e) {}
+  }, [ar]);
+
   useEffect(() => {
     const selected = videos.find(v => v.id === search.get("project") && v.category === cat);
     if (selected) { setKind(selected.type || "short"); setPlaying(selected); trackVideoPlay(selected); }
@@ -54,6 +71,8 @@ export default function Works() {
   }, [cat]);
 
   const current = CATS.find((c) => c.key === cat) || CATS[0];
+  const here = hub ? (ar ? "/ar/works" : "/works") : (ar ? `/ar/works/${cat}` : `/works/${cat}`);
+  const otherLang = hub ? (ar ? "/works" : "/ar/works") : (ar ? `/works/${cat}` : `/ar/works/${cat}`);
 
   function open(v) {
     setPlaying(v);
@@ -76,19 +95,31 @@ export default function Works() {
   }
 
   return (
-    <section className="works">
+    <section className="works" dir={ar ? "rtl" : "ltr"}>
       {/* The page title is the page's h1 for search; these rules keep it
           exactly the size and spacing the h3 had. */}
       <style>{`.works h1{font-size:48px;margin:33px 0 48px}@media(max-width:650px){.works h1{font-size:36px}}`}</style>
-      <div className="works-top"><Link to="/" className="back-btn">← Back</Link><SiteNav /></div>
-      <h1>{{ai:"AI Works",motion:"Motion Works",editing:"Editing Works",tv:"TV & Broadcast Works"}[cat]}</h1>
+      <div className="works-top">
+        <Link to={ar ? "/ar" : "/"} className="back-btn">{ar ? "→" : "←"} {t("Back", "رجوع")}</Link>
+        <SiteNav ar={ar} />
+        <Link className="lang-switch" to={otherLang}>{ar ? "English" : "العربية"}</Link>
+      </div>
+      <h1>{hub ? t("Selected Video Work", "أعمال مختارة") : TITLES[cat][ar ? 1 : 0]}</h1>
+      {hub && (
+        <p className="works-intro">
+          {t(
+            "Selected ad work for perfume, pharmacy, beauty, fashion, electronics and food brands across Saudi Arabia, the UAE and Qatar. Choose a section: AI ads, motion graphics, video editing or TV commercials.",
+            "أعمال إعلانات مختارة لبراندات العطور والصيدليات والتجميل والأزياء والإلكترونيات والأغذية في السعودية والإمارات وقطر. اختار القسم: إعلانات بالذكاء الاصطناعي، موشن جرافيك، مونتاج، أو إعلانات تلفزيونية."
+          )}
+        </p>
+      )}
       <div className="category-links">
         {CATS.map((c) => (
-          <Link key={c.key} to={`/works/${c.key}`} className={c.key === cat ? "tab active" : "tab"}>{c.label}</Link>
+          <Link key={c.key} to={`${ar ? "/ar" : ""}/works/${c.key}`} className={c.key === cat ? "tab active" : "tab"}>{ar ? c.ar : c.en}</Link>
         ))}
       </div>
-      <div className="cat-tabs">{formats.map(type => <button key={type} className={activeKind===type?"tab active":"tab"} onClick={()=>setKind(type)}>{type === "short" ? "Short Videos" : "Long Videos"}</button>)}</div>
-      <a className="audit-gallery-contact" href={WA} target="_blank" rel="noreferrer">Discuss a similar project on WhatsApp ↗</a>
+      <div className="cat-tabs">{formats.map(type => <button key={type} className={activeKind===type?"tab active":"tab"} onClick={()=>setKind(type)}>{type === "short" ? t("Short Videos", "فيديوهات قصيرة") : t("Long Videos", "فيديوهات طويلة")}</button>)}</div>
+      <a className="audit-gallery-contact" href={WA} target="_blank" rel="noreferrer">{t("Discuss a similar project on WhatsApp ↗", "اتكلم معايا على واتساب عن مشروع مشابه ↗")}</a>
       {owner && <OwnerBar category={cat} allVideos={allRaw} onChanged={loadVideos} defaultType={activeKind || "short"} />}
       <div className={activeKind==="short"?"gallery shorts-gallery":"gallery"}>
         {loading && Array.from({ length: 8 }).map((_, i) => (
@@ -100,11 +131,11 @@ export default function Works() {
             <span className="play">▶</span>
             {v.title && <span className="card-title">{v.title}</span>}
           </button>); return owner ? <div key={v.id} style={{ position: "relative" }}>{cardEl}<CardControls list={shownList} allVideos={allRaw} index={i} onChanged={loadVideos} /></div> : cardEl; })}
-        {!loading && categoryVideos.length === 0 && <p className="hint">No videos in this category yet.</p>}
+        {!loading && categoryVideos.length === 0 && <p className="hint">{t("No videos in this category yet.", "لسه مفيش فيديوهات في القسم ده.")}</p>}
       </div>
       {!loading && shownList.length > shown && (
         <button className="btn load-more" onClick={() => setShown((n) => n + PAGE_SIZE)}>
-          Load more ({shownList.length - shown} left)
+          {t(`Load more (${shownList.length - shown} left)`, `شوف أكتر (فاضل ${shownList.length - shown})`)}
         </button>
       )}
 
