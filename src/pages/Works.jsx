@@ -105,14 +105,19 @@ export default function Works({ ar = false, hub = false }) {
         <Link className="lang-switch" to={otherLang}>{ar ? "English" : "العربية"}</Link>
       </div>
       <h1>{hub ? t("Selected Video Work", "أعمال مختارة") : TITLES[cat][ar ? 1 : 0]}</h1>
-      {hub && (
+      {hub && (ar ? (
+        // Arabic: one thought per paragraph, so the two sentences are not one
+        // block. Same words as the English line, only split where the full
+        // stop already falls.
+        <div className="works-intro">
+          <p>أعمال إعلانات مختارة لبراندات العطور والصيدليات والتجميل والأزياء والإلكترونيات والأغذية في السعودية والإمارات وقطر.</p>
+          <p>اختار القسم: إعلانات بالذكاء الاصطناعي، موشن جرافيك، مونتاج، أو إعلانات تلفزيونية.</p>
+        </div>
+      ) : (
         <p className="works-intro">
-          {t(
-            "Selected ad work for perfume, pharmacy, beauty, fashion, electronics and food brands across Saudi Arabia, the UAE and Qatar. Choose a section: AI ads, motion graphics, video editing or TV commercials.",
-            "أعمال إعلانات مختارة لبراندات العطور والصيدليات والتجميل والأزياء والإلكترونيات والأغذية في السعودية والإمارات وقطر. اختار القسم: إعلانات بالذكاء الاصطناعي، موشن جرافيك، مونتاج، أو إعلانات تلفزيونية."
-          )}
+          Selected ad work for perfume, pharmacy, beauty, fashion, electronics and food brands across Saudi Arabia, the UAE and Qatar. Choose a section: AI ads, motion graphics, video editing or TV commercials.
         </p>
-      )}
+      ))}
       <div className="category-links">
         {CATS.map((c) => (
           <Link key={c.key} to={`${ar ? "/ar" : ""}/works/${c.key}`} className={c.key === cat ? "tab active" : "tab"}>{ar ? c.ar : c.en}</Link>
