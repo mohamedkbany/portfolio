@@ -400,3 +400,72 @@ body.player-open .wa-float { display: none; }
 .works .lang-switch { font: inherit; font-size: 12px; border: 1px solid #684277; border-radius: 24px; color: inherit; background: transparent; padding: 11px 19px; cursor: pointer; text-decoration: none; display: inline-block; }
 .works .lang-switch:hover { border-color: #d866df; }
 @media (max-width: 600px) { .works-intro { font-size: 14px; margin: 0 auto 20px; } .works .lang-switch { padding: 8px 14px; font-size: 11px; } }
+
+/* ==========================================================================
+   Arabic typography (/ar pages)
+   The Latin face is Arial, which carries no real Arabic bold: the browser
+   fakes it, so one line comes out smeared and the next looks normal, and the
+   Arabic falls back to whatever Naskh the device happens to have. Arabic
+   pages load IBM Plex Sans Arabic, which ships real 400/500/600/700 weights,
+   and every Arabic block gets the line-height and spacing a joined script
+   needs. English pages are untouched: every rule below is scoped to
+   html[lang="ar"], which only the /ar pages set.
+   ========================================================================== */
+html[lang="ar"] body,
+html[lang="ar"] button,
+html[lang="ar"] input,
+html[lang="ar"] select,
+html[lang="ar"] textarea {
+  font-family: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Arial, sans-serif;
+}
+/* No invented weights: every weight used below is a real font file. */
+html[lang="ar"] body { font-synthesis: none; line-height: 1.85; }
+
+/* Arabic joins its letters. Any tracking pulls them apart and reads as broken
+   text, so it goes everywhere Arabic is shown; the Latin wordmark keeps its. */
+html[lang="ar"] :where(h1,h2,h3,h4,h5,h6,p,li,a,button,span,small,b,strong,em,label,figcaption,td,th,.tab,.site-nav,.home-divider,.showreel-tag,.showreel-sub,.svc-gate-num,.contact-item b) { letter-spacing: normal; }
+html[lang="ar"] .home-name,
+html[lang="ar"] .brand { letter-spacing: 3px; }
+
+/* Headings hold a real 700 and open up so the Arabic ascenders and
+   descenders clear each other. */
+html[lang="ar"] h1, html[lang="ar"] h2, html[lang="ar"] h3, html[lang="ar"] h4 { font-weight: 700; line-height: 1.45; }
+html[lang="ar"] .intro-copy h1 { line-height: 1.5; }
+html[lang="ar"] .works h1 { line-height: 1.4; }
+
+/* Body copy: taller lines, and a real gap where one sentence ends and the
+   next thought starts. */
+html[lang="ar"] p { line-height: 1.95; }
+html[lang="ar"] .intro-copy p { font-size: 16px; line-height: 2; }
+html[lang="ar"] .works-intro { font-size: 16.5px; line-height: 2.05; }
+html[lang="ar"] .works-intro p { margin: 0; }
+html[lang="ar"] .works-intro p + p { margin-top: 12px; }
+
+/* Controls and labels: one consistent medium weight instead of a faked bold. */
+html[lang="ar"] .tab,
+html[lang="ar"] .btn,
+html[lang="ar"] .audit-gallery-contact,
+html[lang="ar"] .back-btn,
+html[lang="ar"] .lang-switch,
+html[lang="ar"] .showreel-sound { font-weight: 600; }
+html[lang="ar"] .site-nav { font-size: 13px; }
+html[lang="ar"] .site-nav a,
+html[lang="ar"] .industry-grid button,
+html[lang="ar"] .industry-panel small,
+html[lang="ar"] .home-divider,
+html[lang="ar"] .stats span,
+html[lang="ar"] .card-title,
+html[lang="ar"] .home-footer,
+html[lang="ar"] .showreel-sub { font-weight: 500; }
+html[lang="ar"] .industry-panel h2,
+html[lang="ar"] .service-body h4 { font-weight: 700; }
+/* Small caps-style labels look heavy in Arabic at 700; 600 keeps them crisp. */
+html[lang="ar"] .home-footer h4,
+html[lang="ar"] .showreel-tag,
+html[lang="ar"] .wa-float .wa-label { font-weight: 600; }
+
+@media (max-width: 600px) {
+  html[lang="ar"] .intro-copy p { font-size: 14.5px; }
+  html[lang="ar"] .works-intro { font-size: 15px; line-height: 2.05; }
+  html[lang="ar"] .site-nav { font-size: 12px; }
+}
