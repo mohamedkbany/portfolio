@@ -1,32 +1,86 @@
 [
   {
     "path": "/",
-    "title": "Mohamed Kbany | Video Editor & AI Creator",
-    "description": "Video editing, AI films and motion graphics by Mohamed Kbany. Explore selected brand projects and get in touch."
+    "lang": "en",
+    "alt": "/ar",
+    "title": "Mohamed Kbany | Video Editor & AI Ad Creator for Brands",
+    "description": "Video editor and AI ad creator in Egypt. Motion graphics, AI ads and social edits for perfume, pharmacy and retail brands in Saudi Arabia and the Gulf."
+  },
+  {
+    "path": "/ar",
+    "lang": "ar",
+    "alt": "/",
+    "title": "محمد القباني | مونتير فيديو ومصمم إعلانات بالذكاء الاصطناعي",
+    "description": "مونتير فيديو ومصمم إعلانات بالذكاء الاصطناعي في مصر. موشن جرافيك وإعلانات AI ومونتاج لبراندات العطور والصيدليات والتجزئة في السعودية والخليج."
   },
   {
     "path": "/works",
-    "title": "Selected Video Work | Mohamed Kbany",
-    "description": "Explore AI video projects, motion graphics, video editing and TV ads by Mohamed Kbany."
+    "lang": "en",
+    "alt": "/ar/works",
+    "title": "Video Ads & AI Portfolio | Mohamed Kbany",
+    "description": "Selected ad work for brands in Saudi Arabia, the UAE and Qatar: AI ads, motion graphics, video editing and TV commercials."
+  },
+  {
+    "path": "/ar/works",
+    "lang": "ar",
+    "alt": "/works",
+    "title": "أعمال إعلانات وفيديو | محمد القباني",
+    "description": "أعمال مختارة لبراندات في السعودية والإمارات وقطر: إعلانات بالذكاء الاصطناعي، موشن جرافيك، مونتاج، وإعلانات تلفزيونية."
   },
   {
     "path": "/works/ai",
-    "title": "AI Video & Creative Ads | Mohamed Kbany",
-    "description": "Explore AI-generated ads and creative films for brands by Mohamed Kbany."
+    "lang": "en",
+    "alt": "/ar/works/ai",
+    "title": "AI Video Ads for Brands | Mohamed Kbany",
+    "description": "AI-generated product ads for perfume, pharmacy, beauty and fashion brands. Cut for Instagram, TikTok and Snapchat, in 9:16 and 16:9."
+  },
+  {
+    "path": "/ar/works/ai",
+    "lang": "ar",
+    "alt": "/works/ai",
+    "title": "إعلانات فيديو بالذكاء الاصطناعي | محمد القباني",
+    "description": "إعلانات منتجات بالذكاء الاصطناعي لبراندات العطور والصيدليات والتجميل والأزياء، جاهزة لإنستجرام وتيك توك وسناب شات."
   },
   {
     "path": "/works/motion",
-    "title": "Motion Graphics & Brand Ads | Mohamed Kbany",
-    "description": "Explore motion graphics, product promotions and brand ads by Mohamed Kbany."
+    "lang": "en",
+    "alt": "/ar/works/motion",
+    "title": "Motion Graphics & Product Ads | Mohamed Kbany",
+    "description": "Motion graphics and animated product ads for pharmacy offers, electronics and retail: logo animation, offer films and promos."
+  },
+  {
+    "path": "/ar/works/motion",
+    "lang": "ar",
+    "alt": "/works/motion",
+    "title": "موشن جرافيك وإعلانات منتجات | محمد القباني",
+    "description": "موشن جرافيك وإعلانات منتجات متحركة لعروض الصيدليات والإلكترونيات والتجزئة، مع أنيميشن لوجو وأفلام عروض، جاهزة للسوشيال ميديا."
   },
   {
     "path": "/works/editing",
-    "title": "Video Editing Portfolio | Mohamed Kbany",
-    "description": "Explore edited brand videos and social content by Mohamed Kbany."
+    "lang": "en",
+    "alt": "/ar/works/editing",
+    "title": "Video Editing for Ads & Social | Mohamed Kbany",
+    "description": "Editing for brand videos, sports coverage and social content: cut, sound, colour and subtitles, ready for Instagram, TikTok and YouTube."
+  },
+  {
+    "path": "/ar/works/editing",
+    "lang": "ar",
+    "alt": "/works/editing",
+    "title": "مونتاج فيديو للإعلانات والسوشيال | محمد القباني",
+    "description": "مونتاج فيديو لبراندات وإعلانات ومحتوى سوشيال: قطع وصوت وتصحيح ألوان وترجمة، جاهز لإنستجرام وتيك توك ويوتيوب."
   },
   {
     "path": "/works/tv",
-    "title": "TV & Broadcast Ads | Mohamed Kbany",
-    "description": "Explore TV and broadcast advertising projects by Mohamed Kbany."
+    "lang": "en",
+    "alt": "/ar/works/tv",
+    "title": "TV Commercial Editing | Mohamed Kbany",
+    "description": "TV and broadcast commercial work, edited for on-air delivery: broadcast-ready spots and longer brand films for TV and streaming."
+  },
+  {
+    "path": "/ar/works/tv",
+    "lang": "ar",
+    "alt": "/works/tv",
+    "title": "مونتاج إعلانات تلفزيونية | محمد القباني",
+    "description": "أعمال إعلانات تلفزيونية جاهزة للبث: سبوتات إعلانية وأفلام براند أطول للتلفزيون والمنصات الرقمية."
   }
 ]
