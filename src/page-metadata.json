@@ -4,28 +4,28 @@
     "lang": "en",
     "alt": "/ar",
     "title": "Mohamed Kbany | Video Editor & AI Ad Creator for Brands",
-    "description": "Video editor and AI ad creator in Egypt. Motion graphics, AI ads and social edits for perfume, pharmacy and retail brands in Saudi Arabia and the Gulf."
+    "description": "Video editor and AI ad creator in Egypt. Motion graphics, AI ads and social edits for perfume, pharmacy and retail brands in Saudi Arabia, UAE, Qatar and Egypt."
   },
   {
     "path": "/ar",
     "lang": "ar",
     "alt": "/",
     "title": "محمد القباني | مونتير فيديو ومصمم إعلانات بالذكاء الاصطناعي",
-    "description": "مونتير فيديو ومصمم إعلانات بالذكاء الاصطناعي في مصر. موشن جرافيك وإعلانات AI ومونتاج لبراندات العطور والصيدليات والتجزئة في السعودية والخليج."
+    "description": "مونتير فيديو ومصمم إعلانات بالذكاء الاصطناعي في مصر. موشن جرافيك وإعلانات AI ومونتاج لبراندات العطور والصيدليات والتجزئة في السعودية والإمارات وقطر ومصر."
   },
   {
     "path": "/works",
     "lang": "en",
     "alt": "/ar/works",
     "title": "Video Ads & AI Portfolio | Mohamed Kbany",
-    "description": "Selected ad work for brands in Saudi Arabia, the UAE and Qatar: AI ads, motion graphics, video editing and TV commercials."
+    "description": "Selected ad work for brands in Saudi Arabia, the UAE, Qatar and Egypt: AI ads, motion graphics, video editing and TV commercials."
   },
   {
     "path": "/ar/works",
     "lang": "ar",
     "alt": "/works",
     "title": "أعمال إعلانات وفيديو | محمد القباني",
-    "description": "أعمال مختارة لبراندات في السعودية والإمارات وقطر: إعلانات بالذكاء الاصطناعي، موشن جرافيك، مونتاج، وإعلانات تلفزيونية."
+    "description": "أعمال مختارة لبراندات في السعودية والإمارات وقطر ومصر: إعلانات بالذكاء الاصطناعي، موشن جرافيك، مونتاج، وإعلانات تلفزيونية."
   },
   {
     "path": "/works/ai",
@@ -82,5 +82,117 @@
     "alt": "/works/tv",
     "title": "مونتاج إعلانات تلفزيونية | محمد القباني",
     "description": "أعمال إعلانات تلفزيونية جاهزة للبث: سبوتات إعلانية وأفلام براند أطول للتلفزيون والمنصات الرقمية."
+  },
+  {
+    "path": "/industries/perfume",
+    "lang": "en",
+    "alt": "/ar/industries/perfume",
+    "title": "Perfume & Oud Video Ads (AI & Motion) | Mohamed Kbany",
+    "description": "Luxury AI video ads and motion graphics for perfume and oud brands in Saudi Arabia, UAE, Qatar and Egypt. Ready for Snapchat, Reels and TikTok."
+  },
+  {
+    "path": "/ar/industries/perfume",
+    "lang": "ar",
+    "alt": "/industries/perfume",
+    "title": "إعلانات عطور وعود بالذكاء الاصطناعي | محمد القباني",
+    "description": "إعلانات فيديو وموشن جرافيك فاخرة لبراندات العطور والعود في السعودية والإمارات وقطر ومصر، جاهزة لسناب شات وإنستجرام وتيك توك."
+  },
+  {
+    "path": "/industries/pharmacy",
+    "lang": "en",
+    "alt": "/ar/industries/pharmacy",
+    "title": "Pharmacy & Healthcare Video Ads | Mohamed Kbany",
+    "description": "Motion graphics, seasonal offer promos and AI product ads for pharmacy chains in Qatar, Saudi Arabia, UAE and Egypt."
+  },
+  {
+    "path": "/ar/industries/pharmacy",
+    "lang": "ar",
+    "alt": "/industries/pharmacy",
+    "title": "إعلانات فيديو وموشن جرافيك للصيدليات | محمد القباني",
+    "description": "فيديوهات عروض وموشن جرافيك وإعلانات منتجات بالذكاء الاصطناعي لسلاسل الصيدليات في قطر والسعودية والإمارات ومصر."
+  },
+  {
+    "path": "/industries/beauty",
+    "lang": "en",
+    "alt": "/ar/industries/beauty",
+    "title": "Beauty & Skincare Video Ads | Mohamed Kbany",
+    "description": "AI commercials, aesthetic motion graphics and Reels for skincare, cosmetics and beauty brands across Egypt and the Gulf."
+  },
+  {
+    "path": "/ar/industries/beauty",
+    "lang": "ar",
+    "alt": "/industries/beauty",
+    "title": "إعلانات فيديو لبراندات التجميل والعناية بالبشرة | محمد القباني",
+    "description": "إعلانات بالذكاء الاصطناعي وموشن جرافيك وريلز لمنتجات العناية بالبشرة والشعر والتجميل في مصر والسعودية والخليج."
+  },
+  {
+    "path": "/industries/fashion",
+    "lang": "en",
+    "alt": "/ar/industries/fashion",
+    "title": "Fashion & Apparel Video Ads | Mohamed Kbany",
+    "description": "Dynamic fashion edits, AI lookbook ads and seasonal launch Reels for apparel brands in Egypt, Saudi Arabia and the UAE."
+  },
+  {
+    "path": "/ar/industries/fashion",
+    "lang": "ar",
+    "alt": "/industries/fashion",
+    "title": "إعلانات فيديو ومونتاج لبراندات الأزياء | محمد القباني",
+    "description": "مونتاج سريع وإعلانات ذكاء اصطناعي وريلز لإطلاق الكولكشن لبراندات الأزياء والملابس في مصر والسعودية والخليج."
+  },
+  {
+    "path": "/industries/sports",
+    "lang": "en",
+    "alt": "/ar/industries/sports",
+    "title": "Sports Video Editing & Club Media | Mohamed Kbany",
+    "description": "High-impact sports video editing, matchday reels and club promos with experience including Al Rayyan Club in Qatar."
+  },
+  {
+    "path": "/ar/industries/sports",
+    "lang": "ar",
+    "alt": "/industries/sports",
+    "title": "مونتاج فيديوهات رياضية وإعلانات الأندية | محمد القباني",
+    "description": "مونتاج حماسي ليوم المباراة وتقديم اللاعبين وتغطية البطولات بخبرة عملية تشمل نادي الريان القطري."
+  },
+  {
+    "path": "/industries/electronics",
+    "lang": "en",
+    "alt": "/ar/industries/electronics",
+    "title": "Electronics & Tech Product Video Ads | Mohamed Kbany",
+    "description": "Feature-focused motion graphics, AI product films and tech promo edits for smartphones, gadgets and electronics brands."
+  },
+  {
+    "path": "/ar/industries/electronics",
+    "lang": "ar",
+    "alt": "/industries/electronics",
+    "title": "إعلانات فيديو وموشن للإلكترونيات والتقنية | محمد القباني",
+    "description": "موشن جرافيك وإعلانات منتجات بالذكاء الاصطناعي للهواتف والأجهزة ومتاجر الإلكترونيات في مصر والخليج."
+  },
+  {
+    "path": "/industries/food",
+    "lang": "en",
+    "alt": "/ar/industries/food",
+    "title": "Food, Beverage & Restaurant Video Ads | Mohamed Kbany",
+    "description": "Appetizing AI food ads, restaurant promo reels and motion graphics for F&B brands and cafes across Egypt and the Gulf."
+  },
+  {
+    "path": "/ar/industries/food",
+    "lang": "ar",
+    "alt": "/industries/food",
+    "title": "إعلانات فيديو للمطاعم والأكل والمشروبات | محمد القباني",
+    "description": "إعلانات شهية بالذكاء الاصطناعي ومونتاج عروض وموشن جرافيك للمطاعم والكافيهات ومنتجات الأغذية في مصر والخليج."
+  },
+  {
+    "path": "/industries/ugc",
+    "lang": "en",
+    "alt": "/ar/industries/ugc",
+    "title": "AI UGC & Performance Video Ads | Mohamed Kbany",
+    "description": "Authentic AI UGC and creator-style performance ads tailored for Saudi, Gulf and Egyptian e-commerce brands on TikTok, Reels and Snapchat."
+  },
+  {
+    "path": "/ar/industries/ugc",
+    "lang": "ar",
+    "alt": "/industries/ugc",
+    "title": "إعلانات UGC بالذكاء الاصطناعي لزيادة المبيعات | محمد القباني",
+    "description": "إعلانات UGC طبيعية ومقنعة بالذكاء الاصطناعي للمتاجر الإلكترونية والبراندات في السعودية والخليج ومصر."
   }
 ]

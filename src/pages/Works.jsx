@@ -27,6 +27,29 @@ const TITLES = {
   tv: ["TV & Broadcast Works", "أعمال التلفزيون والبث"],
 };
 
+const WORKS_INTROS = {
+  all: [
+    "Selected AI video ads, motion graphics, social edits, and TV commercials produced for brands in Egypt, Saudi Arabia, the UAE, and Qatar.",
+    "مختارات من إعلانات الذكاء الاصطناعي والموشن جرافيك والمونتاج والإعلانات التلفزيونية لبراندات في مصر والسعودية والإمارات وقطر.",
+  ],
+  ai: [
+    "AI-generated commercial films and product ads for perfume, pharmacy, beauty, and fashion brands — without costly studio shoots.",
+    "إعلانات منتجات وأفلام تجارية بالذكاء الاصطناعي لبراندات العطور والصيدليات والتجميل والأزياء بدون تكاليف تصوير معقدة.",
+  ],
+  motion: [
+    "Cinematic motion graphics, animated product offers, and brand promos built for high clarity on social media and screens.",
+    "موشن جرافيك سينمائي وإعلانات عروض متحركة وهوية بصرية قوية للسوشيال ميديا والشاشات الإعلانية.",
+  ],
+  editing: [
+    "Fast-paced video editing, sound design, color grading, and captions engineered for retention on Reels, TikTok, and YouTube.",
+    "مونتاج فيديو احترافي وتصحيح ألوان وهندسة صوت مصمم لرفع الاحتفاظ بالمشاهد على ريلز وتيك توك ويوتيوب.",
+  ],
+  tv: [
+    "Broadcast-ready TV commercials and hero brand films crafted for television channels, streaming platforms, and major campaigns.",
+    "إعلانات تلفزيونية وأفلام براند بجودة البث للتلفزيون والمنصات الرقمية والحملات الموسمية الكبرى.",
+  ],
+};
+
 const PAGE_SIZE = 24;
 
 function parseDocs(docs) {
@@ -237,6 +260,9 @@ export default function Works({ ar = false, hub = false }) {
       </div>
 
       <h1>{hub ? t("Selected Video Work", "كل الأعمال") : (TITLES[cat] || TITLES.ai)[ar ? 1 : 0]}</h1>
+      {WORKS_INTROS[hub ? "all" : cat] && (
+        <p className="works-intro">{WORKS_INTROS[hub ? "all" : cat][ar ? 1 : 0]}</p>
+      )}
 
       <div className="category-links" role="navigation" aria-label={t("Work categories", "أقسام الأعمال")}>
         <Link to={`${prefix}/works`} className={hub ? "tab active" : "tab"}>

@@ -1,4 +1,7 @@
 User-agent: *
+Allow: /
 Disallow: /admin-218405
+Disallow: /owner-access
+Disallow: /app-shell.html
 
 Sitemap: https://mohamedkbany.vercel.app/sitemap.xml

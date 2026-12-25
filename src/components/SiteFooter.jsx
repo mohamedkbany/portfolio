@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { EMAIL, PHONE_DISPLAY, SERVICE_ITEMS, SOCIAL_LINKS, BOOKING_URL, defaultWaLink, mailtoLink, copyText } from "../siteConfig";
+import { INDUSTRIES } from "../sectors";
 
 export default function SiteFooter({ ar = false }) {
   const [copied, setCopied] = useState(false);
@@ -75,6 +76,15 @@ export default function SiteFooter({ ar = false }) {
           </div>
         )}
       </div>
+
+      <nav className="footer-industries" aria-label={t("Video ads by industry", "إعلانات حسب المجال")}>
+        <span className="footer-ind-label">{t("Industries:", "المجالات:")}</span>
+        {INDUSTRIES.map((ind) => (
+          <Link key={ind.key} to={`${prefix}/industries/${ind.key}`}>
+            {ar ? ind.ar : ind.en}
+          </Link>
+        ))}
+      </nav>
 
       <p className="home-copy">
         {t("© 2026 Mohamed Kbany. All rights reserved.", "© 2026 محمد قباني. جميع الحقوق محفوظة.")}

@@ -14,8 +14,10 @@ import {
   fetchLogosDocs,
   invalidateVideosCache,
 } from "../dataCache";
+import homeFaq from "../homeFaq.json";
 import VideoThumb from "../components/VideoThumb";
 import ProcessPackages from "../components/ProcessPackages";
+import FaqStrip from "../components/FaqStrip";
 import DirectContact from "../components/DirectContact";
 import SiteFooter from "../components/SiteFooter";
 
@@ -707,6 +709,8 @@ export default function Home({ ar: arPage = false }) {
 
         <ProcessPackages ar={ar} />
 
+        <FaqStrip items={homeFaq} ar={ar} />
+
         <DirectContact ar={ar} />
 
         <SiteFooter ar={ar} />
@@ -801,8 +805,8 @@ export default function Home({ ar: arPage = false }) {
               <a className="btn primary" href={sectorWaHref} target="_blank" rel="noreferrer">
                 {t(`Request a ${currentSectorLabel} Ad`, `اطلب إعلان لمجال ${currentSectorLabel}`)}
               </a>
-              <Link className="btn" to={`${prefix}/works?sector=${sector}`} onClick={() => setSector(null)}>
-                {t("Open in Works →", "عرض في الأعمال ←")}
+              <Link className="btn" to={`${prefix}/industries/${sector}`} onClick={() => setSector(null)}>
+                {t("Full Industry Page →", "صفحة المجال الكاملة ←")}
               </Link>
             </div>
           </div>

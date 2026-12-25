@@ -7,6 +7,7 @@ import { consumeOwnerRedirect, startOwnerAutoSignIn } from "./ownerTools";
 import { startHeartbeat, startSessionClock, setTrackingOptOut } from "./analytics";
 
 const Works = lazy(() => import("./pages/Works"));
+const IndustryPage = lazy(() => import("./pages/IndustryPage"));
 const Admin = lazy(() => import("./pages/Admin"));
 const OwnerNotifications = lazy(() => import("./OwnerNotifications"));
 
@@ -97,17 +98,26 @@ function WhatsAppFloat() {
     return () => window.removeEventListener("mk-lang", sync);
   }, []);
   const cat = (pathname.match(/^\/(?:ar\/)?works\/([a-z]+)/) || [])[1];
+  const ind = (pathname.match(/^\/(?:ar\/)?industries\/([a-z]+)/) || [])[1];
   const namesEn = { ai: "AI video", motion: "motion graphics", editing: "video editing", tv: "TV ad" };
   const namesAr = { ai: "إعلانات الذكاء الاصطناعي", motion: "الموشن جرافيك", editing: "مونتاج الفيديو", tv: "الإعلانات التلفزيونية" };
-  const href = cat && namesEn[cat]
+  const indEn = { perfume: "perfume", pharmacy: "pharmacy", beauty: "beauty & skincare", fashion: "fashion", sports: "sports", electronics: "electronics", food: "food & drinks", ugc: "AI UGC" };
+  const indAr = { perfume: "العطور", pharmacy: "الصيدليات", beauty: "التجميل", fashion: "الأزياء", sports: "الرياضة", electronics: "الإلكترونيات", food: "الأكل والمشروبات", ugc: "UGC" };
+  const href = ind && indEn[ind]
     ? `https://wa.me/201025510624?text=${encodeURIComponent(
         ar
-          ? `مرحباً محمد! شفت شغلك في ${namesAr[cat]} على البورتفوليو ومهتم نعمل مشروع مشابه.`
-          : `Hello! I saw your ${namesEn[cat]} work on your portfolio and I'm interested.`
+          ? `مرحباً محمد! شفت صفحة إعلانات ${indAr[ind]} على موقعك وعايز نعمل إعلان لبراندنا.`
+          : `Hello! I saw your ${indEn[ind]} video ads page and I'd love an ad for my brand.`
       )}`
-    : ar
-      ? `https://wa.me/201025510624?text=${encodeURIComponent("مرحباً محمد! مهتم بخدمات إعلانات الفيديو والمونتاج والذكاء الاصطناعي.")}`
-      : WA;
+    : cat && namesEn[cat]
+      ? `https://wa.me/201025510624?text=${encodeURIComponent(
+          ar
+            ? `مرحباً محمد! شفت شغلك في ${namesAr[cat]} على البورتفوليو ومهتم نعمل مشروع مشابه.`
+            : `Hello! I saw your ${namesEn[cat]} work on your portfolio and I'm interested.`
+        )}`
+      : ar
+        ? `https://wa.me/201025510624?text=${encodeURIComponent("مرحباً محمد! مهتم بخدمات إعلانات الفيديو والمونتاج والذكاء الاصطناعي.")}`
+        : WA;
   return (
     <a className="wa-float" href={href} target="_blank" rel="noreferrer" aria-label={ar ? "تواصل عبر واتساب" : "Chat on WhatsApp"}>
       <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.2-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.5-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9 1-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.5.5c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.3 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.4.1.1.1.7-.1 1.3z"/></svg>
@@ -157,8 +167,11 @@ function PageMetadata() {
     const m = pageMetadata.find((p) => p.path === pathname);
     if (!m) return;
     document.title = m.title;
+    const enPath = m.lang === "en" ? m.path : m.alt;
+    const arPath = m.lang === "ar" ? m.path : m.alt;
     const content = {
       description: m.description,
+      "og:locale": m.lang === "ar" ? "ar_AR" : "en_US",
       "og:title": m.title,
       "og:description": m.description,
       "og:url": location.origin + pathname,
@@ -169,6 +182,9 @@ function PageMetadata() {
       document.querySelector(`meta[name="${key}"],meta[property="${key}"]`)?.setAttribute("content", value)
     );
     document.querySelector('link[rel="canonical"]')?.setAttribute("href", location.origin + pathname);
+    document.querySelector('link[rel="alternate"][hreflang="en"]')?.setAttribute("href", location.origin + enPath);
+    document.querySelector('link[rel="alternate"][hreflang="ar"]')?.setAttribute("href", location.origin + arPath);
+    document.querySelector('link[rel="alternate"][hreflang="x-default"]')?.setAttribute("href", location.origin + enPath);
   }, [pathname]);
   return null;
 }
@@ -180,6 +196,14 @@ const AR_PATHS = {
   "/works/motion": "/ar/works/motion",
   "/works/editing": "/ar/works/editing",
   "/works/tv": "/ar/works/tv",
+  "/industries/perfume": "/ar/industries/perfume",
+  "/industries/pharmacy": "/ar/industries/pharmacy",
+  "/industries/beauty": "/ar/industries/beauty",
+  "/industries/fashion": "/ar/industries/fashion",
+  "/industries/sports": "/ar/industries/sports",
+  "/industries/electronics": "/ar/industries/electronics",
+  "/industries/food": "/ar/industries/food",
+  "/industries/ugc": "/ar/industries/ugc",
 };
 
 function ArabicRedirect() {
@@ -285,6 +309,8 @@ export default function App() {
                 <Route path="/ar/works" element={<><Works hub ar /><WhatsAppFloat /><AdminPill /></>} />
                 <Route path="/works/:cat" element={<><Works /><WhatsAppFloat /><AdminPill /></>} />
                 <Route path="/ar/works/:cat" element={<><Works ar /><WhatsAppFloat /><AdminPill /></>} />
+                <Route path="/industries/:sector" element={<><IndustryPage /><WhatsAppFloat /><AdminPill /></>} />
+                <Route path="/ar/industries/:sector" element={<><IndustryPage ar /><WhatsAppFloat /><AdminPill /></>} />
               </Routes>
             }
           />
