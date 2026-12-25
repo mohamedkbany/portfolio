@@ -194,5 +194,33 @@
     "alt": "/industries/ugc",
     "title": "إعلانات UGC بالذكاء الاصطناعي لزيادة المبيعات | محمد القباني",
     "description": "إعلانات UGC طبيعية ومقنعة بالذكاء الاصطناعي للمتاجر الإلكترونية والبراندات في السعودية والخليج ومصر."
+  },
+  {
+    "path": "/industries/occasions",
+    "lang": "en",
+    "alt": "/ar/industries/occasions",
+    "title": "Gulf National Days, Eid & Seasonal Video Ads | Mohamed Kbany",
+    "description": "AI commercials, motion graphics and seasonal brand films for Saudi National Day, Founding Day, UAE & Qatar National Days, Ramadan and Eid."
+  },
+  {
+    "path": "/ar/industries/occasions",
+    "lang": "ar",
+    "alt": "/industries/occasions",
+    "title": "إعلانات المناسبات الوطنية والأعياد في الخليج | محمد القباني",
+    "description": "إعلانات فيديو وموشن جرافيك وذكاء اصطناعي لليوم الوطني السعودي ويوم التأسيس وعيد الاتحاد واليوم الوطني القطري ورمضان والأعياد."
+  },
+  {
+    "path": "/industries/trends",
+    "lang": "en",
+    "alt": "/ar/industries/trends",
+    "title": "Social Media Trends & Viral Video Ads | Mohamed Kbany",
+    "description": "Fast-turnaround social media trend videos, creative AI reels and viral edits for brands on TikTok, Instagram Reels and Snapchat."
+  },
+  {
+    "path": "/ar/industries/trends",
+    "lang": "ar",
+    "alt": "/industries/trends",
+    "title": "فيديوهات تريندات السوشيال ميديا | محمد القباني",
+    "description": "إنتاج فيديوهات تواكب أحدث تريندات تيك توك وإنستجرام ريلز وسناب شات بأفكار ذكاء اصطناعي ومونتاج سريع لرفع التفاعل."
   }
 ]

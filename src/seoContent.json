@@ -479,6 +479,114 @@
           }
         ]
       }
+    },
+    "occasions": {
+      "en": {
+        "name": "Holidays & Events",
+        "h1": "Gulf National Days, Eid & Seasonal Video Ads",
+        "subtitle": "High-emotion AI commercials, motion graphics, and seasonal brand films tailored for Saudi National Day, Founding Day, UAE & Qatar National Days, Ramadan, and Eid campaigns.",
+        "highlights": [
+          "Tailored for Saudi Founding Day, National Days (KSA, UAE, Qatar), Ramadan & Eid",
+          "Culturally authentic Gulf visuals, heritage styling & Arabic voiceovers",
+          "Fast seasonal turnaround in 9:16 social & 16:9 broadcast/screen formats"
+        ],
+        "cta": "Request a Seasonal Campaign Ad",
+        "waMsg": "Hello Mohamed! I saw your Holidays & Gulf National Days page and want a seasonal campaign ad for our brand.",
+        "faq": [
+          {
+            "q": "Which Gulf and Arab seasonal campaigns do you produce?",
+            "a": "Ramadan, Eid Al-Fitr, Eid Al-Adha, Saudi National Day, Saudi Founding Day, UAE National Day, Qatar National Day, National Sports Day, and White Friday / seasonal sales."
+          },
+          {
+            "q": "How far in advance should we book a Ramadan, Eid, or National Day video?",
+            "a": "Single seasonal ads usually take 3 to 5 days, so booking 1 to 2 weeks before the occasion guarantees smooth revisions and early launch."
+          },
+          {
+            "q": "Can you blend our products with Gulf heritage or festive AI scenes?",
+            "a": "Yes — combining your exact products with respectful, high-end Gulf heritage or festive AI visuals and motion graphics is one of the highest-converting seasonal formats."
+          }
+        ]
+      },
+      "ar": {
+        "name": "المناسبات والأعياد",
+        "h1": "إعلانات المناسبات الوطنية والأعياد والمواسم في الخليج",
+        "subtitle": "أفلام إعلانية بالذكاء الاصطناعي وموشن جرافيك ومونتاج احترافي لحملات اليوم الوطني السعودي ويوم التأسيس وعيد الاتحاد واليوم الوطني القطري ورمضان والعيد.",
+        "highlights": [
+          "مخصص ليوم التأسيس، اليوم الوطني (السعودية، الإمارات، قطر)، رمضان، والأعياد",
+          "مشاهد تراثية واحتفالية خليجية راقية بالـ AI تناسب هوية كل مناسبة",
+          "تسليم سريع بمقاسات 9:16 للسوشيال ميديا و 16:9 للشاشات والتلفزيون"
+        ],
+        "cta": "اطلب إعلان لمناسبتك القادمة",
+        "waMsg": "مرحباً محمد! شفت صفحة إعلانات المناسبات والأعياد على موقعك وعايز نجهز فيديو إعلاني لمناسبتنا القادمة.",
+        "faq": [
+          {
+            "q": "ما المناسبات والمواسم التي تنفذ لها فيديوهات إعلانية؟",
+            "a": "اليوم الوطني السعودي، يوم التأسيس، عيد الاتحاد الإماراتي، اليوم الوطني القطري، اليوم الرياضي، رمضان، عيد الفطر والأضحى، ومواسم العروض مثل الجمعة البيضاء."
+          },
+          {
+            "q": "قبل المناسبة بقد إيه يُفضّل نبدأ تنفيذ الإعلان؟",
+            "a": "التنفيذ بياخد غالباً من 3 إلى 5 أيام، فالأفضل نبدأ قبل المناسبة بأسبوع إلى أسبوعين عشان نضمن وقت مريح للتعديلات والنشر بدري."
+          },
+          {
+            "q": "هل تقدر تدمج منتجاتنا داخل أجواء تراثية أو احتفالية بالذكاء الاصطناعي؟",
+            "a": "نعم، دمج المنتج الفعلي للبراند مع مشاهد خليجية تراثية أو أجواء رمضان والعيد بالـ AI والموشن جرافيك بيحقق تفاعل ومبيعات عالية جداً."
+          }
+        ]
+      }
+    },
+    "trends": {
+      "en": {
+        "name": "Trends",
+        "h1": "Social Media Trends & Viral Video Ads",
+        "subtitle": "Fast-turnaround trend videos, creative AI concepts, and viral social media edits crafted to ride current TikTok, Instagram Reels, and Snapchat waves.",
+        "highlights": [
+          "Viral hooks, trend-synced audio, and bold creative AI ideas that earn shares",
+          "Rapid production so your brand catches the trend while it is still peaking",
+          "Built natively in 9:16 vertical for TikTok, Instagram Reels & Snapchat"
+        ],
+        "cta": "Create a Viral Trend Video",
+        "waMsg": "Hello Mohamed! I saw your Social Media Trends page and want a viral trend video for our brand.",
+        "faq": [
+          {
+            "q": "How fast can you produce a trending social media video?",
+            "a": "Because trends move fast, trend-focused Reels and AI concepts are prioritized for rapid delivery so your brand publishes while the trend is still hot."
+          },
+          {
+            "q": "Can you adapt a viral trend to fit our brand professionally?",
+            "a": "Yes — I adapt current audio/visual trends around your product or brand identity so it feels organic, shareable, and still on-brand."
+          },
+          {
+            "q": "Do you come up with the trend idea or do we send a reference?",
+            "a": "Both work! Send a reference trend you love or let me pitch tailored viral angles for your niche and market."
+          }
+        ]
+      },
+      "ar": {
+        "name": "تريند",
+        "h1": "فيديوهات تريندات السوشيال ميديا والإعلانات الفيرال",
+        "subtitle": "فيديوهات تواكب أحدث تريندات تيك توك وإنستجرام ريلز وسناب شات بأفكار إبداعية بالذكاء الاصطناعي ومونتاج سريع يرفع التفاعل والمشاركات.",
+        "highlights": [
+          "أفكار AI جريئة وهوك خاطف ومونتاج متناغم مع التريند لرفع الريتش والشير",
+          "سرعة في التنفيذ عشان براندك يلحق التريند وهو في قمته",
+          "مصمم خصيصاً بمقاس 9:16 لتيك توك وإنستجرام ريلز وسناب شات"
+        ],
+        "cta": "اطلب فيديو تريند لبراندك",
+        "waMsg": "مرحباً محمد! شفت صفحة فيديوهات التريند على موقعك وعايز نعمل فيديو تريند قوي لبراندنا.",
+        "faq": [
+          {
+            "q": "هل تقدر تنفذ فيديو يلحق تريند شغال حالياً بسرعة؟",
+            "a": "نعم، فيديوهات التريند بتاخد أولوية سرعة في التنفيذ عشان البراند ينزل الفيديو والتريند لسه في قمة انتشاره."
+          },
+          {
+            "q": "هل ينفع نربط التريند بالمنتج بتاعنا بشكل شيك ومناسب للبراند؟",
+            "a": "أكيد، بنركّب فكرة التريند على منتجك أو رسالتك بشكل طبيعي وجذاب يحقق انتشار ومشاهدات من غير ما يخرج عن هوية البراند."
+          },
+          {
+            "q": "هل بتقترح فكرة التريند ولا لازم أبعتلك ريفيرنس؟",
+            "a": "الاتنين متاحين: تقدر تبعتلي ريفيرنس لتريند عاجبك وننفذه لبراندك، أو أقترح عليك أفكار تريند مناسبة لمجالك."
+          }
+        ]
+      }
     }
   }
 }

@@ -488,8 +488,8 @@ html[lang="ar"] .wa-float .wa-label { font-weight: 600; }
 .industry-panel { border: 1px solid #654072; border-radius: 22px; background: linear-gradient(130deg, #2a1034, #170b22); padding: 24px; }
 .industry-panel small { color: #e8cdf4; font-size: 13px; }
 .industry-panel h2 { font-size: 25px; margin: 8px 0 18px; }
-.industry-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.industry-grid button { font: inherit; font-size: 14px; border: 1px solid #593465; background: #27122f; border-radius: 13px; color: #fff; min-height: 51px; padding: 8px; cursor: pointer; transition: border-color .16s, transform .16s, background .16s; }
+.industry-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.industry-grid button { font: inherit; font-size: 14px; border: 1px solid #593465; background: #27122f; border-radius: 13px; color: #fff; min-height: 48px; padding: 8px 10px; cursor: pointer; transition: border-color .16s, transform .16s, background .16s; }
 .industry-grid button:hover { border-color: #e37ef1; background: #321740; transform: translateY(-1px); }
 .home-divider { border-top: 1px solid #573060; text-align: center; padding: 26px 0 20px; font-size: 14px; color: #ecd6f5; scroll-margin-top: 20px; }
 .home-general .brands { padding: 0 0 12px; direction: ltr; }
@@ -1684,6 +1684,63 @@ body.modal-open .wa-float { display: none; }
     font-size: 20px;
   }
 }
+
+/* Modal empty state & Admin industry management UI */
+.modal-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: #cbbad6;
+  font-size: 14px;
+  line-height: 1.75;
+  padding: 28px 16px;
+}
+.admin-row-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.admin-sector-picker {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid #3f2850;
+}
+.sector-chip {
+  font: inherit;
+  font-size: 12px;
+  color: #dfd0e8;
+  background: #1b0b26;
+  border: 1px solid #553466;
+  border-radius: 999px;
+  padding: 5px 11px;
+  cursor: pointer;
+}
+.sector-chip.active {
+  background: #8c1ce0;
+  border-color: #d866df;
+  color: #fff;
+  font-weight: 600;
+}
+.admin-add-picker {
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid #593469;
+  background: rgba(20, 8, 30, 0.85);
+}
+.admin-picker-list {
+  max-height: 300px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 
 
 
