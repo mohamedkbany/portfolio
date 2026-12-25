@@ -13,16 +13,6 @@
       "destination": "/app-shell.html"
     },
     {
-      "source": "/(.*)",
-      "has": [
-        {
-          "type": "host",
-          "value": "mk-admin-7f3a9c.vercel.app"
-        }
-      ],
-      "destination": "/app-shell.html"
-    },
-    {
       "source": "/works",
       "destination": "/works/index.html"
     },
