@@ -14,11 +14,14 @@ const WA = "https://wa.me/201025510624?text=Hello!%20I'm%20interested%20in%20pro
 // Top navigation shared by the home page and the works pages.
 // Hash links land on the home sections; the home page scrolls to them on arrival.
 export function SiteNav({ ar = false }) {
+  const base = ar ? "/ar" : "";
+  const home = ar ? "/ar" : "/";
   return (
     <nav className="site-nav" aria-label={ar ? "التنقل في الموقع" : "Site"}>
-      <Link to="/works">{ar ? "الأعمال" : "Work"}</Link>
-      <Link to="/#services">{ar ? "الخدمات" : "Services"}</Link>
-      <Link to="/#contact">{ar ? "تواصل" : "Contact"}</Link>
+      <Link to={`${base}/works`}>{ar ? "الأعمال" : "Work"}</Link>
+      <Link to={`${home}#services`}>{ar ? "الخدمات" : "Services"}</Link>
+      <Link to={`${home}#process`}>{ar ? "طريقة العمل" : "Process"}</Link>
+      <Link to={`${home}#contact`}>{ar ? "تواصل" : "Contact"}</Link>
     </nav>
   );
 }
@@ -78,15 +81,22 @@ function WhatsAppFloat() {
     sync();
     return () => window.removeEventListener("mk-lang", sync);
   }, []);
-  const cat = (pathname.match(/^\/works\/([a-z]+)/) || [])[1];
-  const names = { ai: "AI video", motion: "motion graphics", editing: "video editing", tv: "TV ad" };
-  const href = cat && names[cat]
-    ? `https://wa.me/201025510624?text=${encodeURIComponent(`Hello! I saw your ${names[cat]} work on your portfolio and I'm interested.`)}`
-    : WA;
+  const cat = (pathname.match(/^\/(?:ar\/)?works\/([a-z]+)/) || [])[1];
+  const namesEn = { ai: "AI video", motion: "motion graphics", editing: "video editing", tv: "TV ad" };
+  const namesAr = { ai: "إعلانات الذكاء الاصطناعي", motion: "الموشن جرافيك", editing: "مونتاج الفيديو", tv: "الإعلانات التلفزيونية" };
+  const href = cat && namesEn[cat]
+    ? `https://wa.me/201025510624?text=${encodeURIComponent(
+        ar
+          ? `مرحباً محمد! شفت شغلك في ${namesAr[cat]} على البورتفوليو ومهتم نعمل مشروع مشابه.`
+          : `Hello! I saw your ${namesEn[cat]} work on your portfolio and I'm interested.`
+      )}`
+    : ar
+      ? `https://wa.me/201025510624?text=${encodeURIComponent("مرحباً محمد! مهتم بخدمات إعلانات الفيديو والمونتاج والذكاء الاصطناعي.")}`
+      : WA;
   return (
-    <a className="wa-float" href={href} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp">
-      <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.2-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.5-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9 1-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.5.5c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.3 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.4.1.1.1.7-.1 1.3z"/></svg>
-      <span className="wa-label">{ar ? "واتساب" : "WhatsApp me"}</span>
+    <a className="wa-float" href={href} target="_blank" rel="noreferrer" aria-label={ar ? "تواصل عبر واتساب" : "Chat on WhatsApp"}>
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.2-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.5-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9 1-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.5.5c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.3 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.4.1.1.1.7-.1 1.3z"/></svg>
+      <span className="wa-label">{ar ? "واتساب" : "WhatsApp"}</span>
     </a>
   );
 }
