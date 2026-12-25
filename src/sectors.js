@@ -12,6 +12,13 @@
 // Anything missing from a saved list keeps its automatic position, so a list
 // that was never saved looks cleanly sorted.
 
+import {
+  PREVIEW_LOCAL_EXTRAS,
+  PREVIEW_LOGO_EXTRAS,
+  PREVIEW_SECTOR_ORDER,
+  PREVIEW_TITLE_OVERRIDES,
+} from "./previewSectorPlan";
+
 export const ORDER_DOC_ID = "_order";
 
 // Strongest commercial order for Egypt & Gulf brands (10 industries = 5 balanced 2-col rows).
@@ -65,7 +72,28 @@ function createdMs(v) {
 // 4) Newest uploads first (so newly added work surfaces near the top instead of random doc IDs),
 // 5) Category order fallback.
 export function sectorList(all, key, savedOrder) {
-  const pool = [...(all || []), ...SECTOR_EXTRAS];
+  const pool = [...(all || []), ...SECTOR_EXTRAS, ...PREVIEW_LOGO_EXTRAS, ...PREVIEW_LOCAL_EXTRAS];
+  const previewIds = PREVIEW_SECTOR_ORDER[key];
+  if (Array.isArray(previewIds)) {
+    const byId = new Map();
+    for (const v of pool) {
+      if (!v || !v.id || byId.has(v.id)) continue;
+      const overrideTitle = PREVIEW_TITLE_OVERRIDES[v.id];
+      byId.set(v.id, overrideTitle ? { ...v, title: overrideTitle } : v);
+    }
+    const ordered = [];
+    const seen = new Set();
+    for (const id of previewIds) {
+      if (seen.has(id)) continue;
+      const item = byId.get(id);
+      if (item) {
+        seen.add(id);
+        ordered.push(item);
+      }
+    }
+    return ordered;
+  }
+
   const items = pool.filter((v) => Array.isArray(v.sectors) && v.sectors.includes(key));
   const pos = new Map((Array.isArray(savedOrder) ? savedOrder : []).map((id, i) => [id, i]));
   return items.sort((a, b) => {

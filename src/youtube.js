@@ -5,6 +5,9 @@ export function ytId(url) {
 }
 export function thumb(url) {
   if (url === "https://res.cloudinary.com/m6ukdjvl/video/upload/v1795649072/1-virone-ad23.mp4") return "https://res.cloudinary.com/m6ukdjvl/image/upload/v1795649101/2-virone-ad23.jpg";
+  if (typeof url === "string" && url.startsWith("/__local_video/")) {
+    return url.replace("/__local_video/", "/__local_thumb/").replace(/\.mp4(\?.*)?$/i, ".jpg");
+  }
   const id = ytId(url);
   // hqdefault exists for every video and loads much faster than maxresdefault (which 404s on many uploads).
   if (id) return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
