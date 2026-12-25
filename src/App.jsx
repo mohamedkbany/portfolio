@@ -1,24 +1,42 @@
 import { BrowserRouter, Routes, Route, Navigate, Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { auth, ADMIN_EMAIL } from "./firebase";
-import OwnerNotifications from "./OwnerNotifications";
+import { Suspense, lazy, useEffect, useState } from "react";
+import { ADMIN_EMAIL } from "./firebase-meta";
 import Home from "./pages/Home";
 import pageMetadata from "./page-metadata.json";
-import Works from "./pages/Works";
-import Admin from "./pages/Admin";
 import { consumeOwnerRedirect, startOwnerAutoSignIn } from "./ownerTools";
-import { trackCvDownload, startHeartbeat, startSessionClock, setTrackingOptOut } from "./analytics";
+import { startHeartbeat, startSessionClock, setTrackingOptOut } from "./analytics";
+
+const Works = lazy(() => import("./pages/Works"));
+const Admin = lazy(() => import("./pages/Admin"));
+const OwnerNotifications = lazy(() => import("./OwnerNotifications"));
 
 const WA = "https://wa.me/201025510624?text=Hello!%20I'm%20interested%20in%20professional%20video%20editing%20services.";
 
 // Top navigation shared by the home page and the works pages.
-// Hash links land on the home sections; the home page scrolls to them on arrival.
+// Hash links land on the home sections; clicking them on the same page scrolls smoothly.
 export function SiteNav({ ar = false }) {
+  const { pathname } = useLocation();
+  const base = ar ? "/ar" : "";
+  const home = ar ? "/ar" : "/";
+
+  function onHashClick(id) {
+    return (e) => {
+      if (pathname === home) {
+        e.preventDefault();
+        const el = document.getElementById(id);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (window.location.hash !== `#${id}`) {
+          window.history.replaceState(null, "", `${home}#${id}`);
+        }
+      }
+    };
+  }
+
   return (
     <nav className="site-nav" aria-label={ar ? "التنقل في الموقع" : "Site"}>
-      <Link to="/works">{ar ? "الأعمال" : "Work"}</Link>
-      <Link to="/#services">{ar ? "الخدمات" : "Services"}</Link>
-      <Link to="/#contact">{ar ? "تواصل" : "Contact"}</Link>
+      <Link to={`${base}/works`}>{ar ? "الأعمال" : "Work"}</Link>
+      <Link to={`${home}#services`} onClick={onHashClick("services")}>{ar ? "الخدمات" : "Services"}</Link>
+      <Link to={`${home}#contact`} onClick={onHashClick("contact")}>{ar ? "تواصل" : "Contact"}</Link>
     </nav>
   );
 }
@@ -70,7 +88,7 @@ function Footer() {
 function WhatsAppFloat() {
   const { pathname } = useLocation();
   const [ar, setAr] = useState(() => {
-    try { return document.documentElement.dir === "rtl" || localStorage.getItem("mk_language") === "ar"; } catch (e) { return false; }
+    try { return document.documentElement.dir === "rtl" || localStorage.getItem("mk_language") === "ar"; } catch { return false; }
   });
   useEffect(() => {
     const sync = () => setAr(document.documentElement.dir === "rtl");
@@ -78,15 +96,22 @@ function WhatsAppFloat() {
     sync();
     return () => window.removeEventListener("mk-lang", sync);
   }, []);
-  const cat = (pathname.match(/^\/works\/([a-z]+)/) || [])[1];
-  const names = { ai: "AI video", motion: "motion graphics", editing: "video editing", tv: "TV ad" };
-  const href = cat && names[cat]
-    ? `https://wa.me/201025510624?text=${encodeURIComponent(`Hello! I saw your ${names[cat]} work on your portfolio and I'm interested.`)}`
-    : WA;
+  const cat = (pathname.match(/^\/(?:ar\/)?works\/([a-z]+)/) || [])[1];
+  const namesEn = { ai: "AI video", motion: "motion graphics", editing: "video editing", tv: "TV ad" };
+  const namesAr = { ai: "إعلانات الذكاء الاصطناعي", motion: "الموشن جرافيك", editing: "مونتاج الفيديو", tv: "الإعلانات التلفزيونية" };
+  const href = cat && namesEn[cat]
+    ? `https://wa.me/201025510624?text=${encodeURIComponent(
+        ar
+          ? `مرحباً محمد! شفت شغلك في ${namesAr[cat]} على البورتفوليو ومهتم نعمل مشروع مشابه.`
+          : `Hello! I saw your ${namesEn[cat]} work on your portfolio and I'm interested.`
+      )}`
+    : ar
+      ? `https://wa.me/201025510624?text=${encodeURIComponent("مرحباً محمد! مهتم بخدمات إعلانات الفيديو والمونتاج والذكاء الاصطناعي.")}`
+      : WA;
   return (
-    <a className="wa-float" href={href} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp">
-      <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.2-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.5-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9 1-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.5.5c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.3 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.4.1.1.1.7-.1 1.3z"/></svg>
-      <span className="wa-label">{ar ? "واتساب" : "WhatsApp me"}</span>
+    <a className="wa-float" href={href} target="_blank" rel="noreferrer" aria-label={ar ? "تواصل عبر واتساب" : "Chat on WhatsApp"}>
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.2-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.5-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9 1-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.5.5c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.3 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.4.1.1.1.7-.1 1.3z"/></svg>
+      <span className="wa-label">{ar ? "واتساب" : "WhatsApp"}</span>
     </a>
   );
 }
@@ -106,12 +131,12 @@ try {
     const clean = window.location.pathname + (q.toString() ? "?" + q.toString() : "") + window.location.hash;
     window.history.replaceState(null, "", clean);
   }
-} catch (e) {}
+} catch {}
 
 consumeOwnerRedirect();
 
 function fromAdmin() {
-  try { return sessionStorage.getItem("mk_from_admin") === "1"; } catch (e) { return false; }
+  try { return sessionStorage.getItem("mk_from_admin") === "1"; } catch { return false; }
 }
 
 export function AdminPill() {
@@ -129,19 +154,25 @@ export function AdminPill() {
 function PageMetadata() {
   const { pathname } = useLocation();
   useEffect(() => {
-    const m = pageMetadata.find(p => p.path === pathname);
+    const m = pageMetadata.find((p) => p.path === pathname);
     if (!m) return;
     document.title = m.title;
-    const content = { description: m.description, 'og:title': m.title, 'og:description': m.description, 'og:url': location.origin + pathname, 'twitter:title': m.title, 'twitter:description': m.description };
-    Object.entries(content).forEach(([key,value]) => document.querySelector(`meta[name="${key}"],meta[property="${key}"]`)?.setAttribute('content',value));
-    document.querySelector('link[rel="canonical"]')?.setAttribute('href', location.origin + pathname);
+    const content = {
+      description: m.description,
+      "og:title": m.title,
+      "og:description": m.description,
+      "og:url": location.origin + pathname,
+      "twitter:title": m.title,
+      "twitter:description": m.description,
+    };
+    Object.entries(content).forEach(([key, value]) =>
+      document.querySelector(`meta[name="${key}"],meta[property="${key}"]`)?.setAttribute("content", value)
+    );
+    document.querySelector('link[rel="canonical"]')?.setAttribute("href", location.origin + pathname);
   }, [pathname]);
   return null;
 }
 
-// Arabic lives on its own URLs (/ar, /ar/works/ai ...) so Google can index it.
-// A visitor whose browser or saved choice is Arabic, landing on an English URL
-// from an old link, is moved to the matching Arabic page once.
 const AR_PATHS = {
   "/": "/ar",
   "/works": "/ar/works",
@@ -159,7 +190,7 @@ function ArabicRedirect() {
     const to = AR_PATHS[pathname];
     if (!to) return;
     let saved = null;
-    try { saved = localStorage.getItem("mk_language"); } catch (e) {}
+    try { saved = localStorage.getItem("mk_language"); } catch {}
     const asked = new URLSearchParams(search).get("lang");
     const browserAr = (((navigator.languages && navigator.languages[0]) || navigator.language || "en") + "").toLowerCase().startsWith("ar");
     const want = asked === "ar" || asked === "en" ? asked : saved === "ar" || saved === "en" ? saved : browserAr ? "ar" : "en";
@@ -172,43 +203,81 @@ function ArabicRedirect() {
   return null;
 }
 
+function ScrollManager() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (hash) {
+      const id = hash.slice(1);
+      const timer = setTimeout(() => {
+        const el = document.getElementById(id);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+      return () => clearTimeout(timer);
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    return undefined;
+  }, [pathname, hash]);
+  return null;
+}
+
 export default function App() {
-  const [authReady, setAuthReady] = useState(false);
+  const needsAuthGate = isAdminHost || fromAdmin() || window.location.pathname === "/owner-access" || window.location.hash.includes("id_token=");
+  const [authReady, setAuthReady] = useState(!needsAuthGate);
+  const [isOwner, setIsOwner] = useState(false);
+
   useEffect(() => {
     let active = true;
-    auth.authStateReady().then(() => {
-      if (!active) return;
-      const u = auth.currentUser;
-      if (u?.emailVerified && u.email?.toLowerCase() === ADMIN_EMAIL) setTrackingOptOut(true);
-      if (!isAdminHost && fromAdmin() && !(u?.emailVerified && u.email?.toLowerCase() === ADMIN_EMAIL) && !sessionStorage.getItem("mk_owner_tried")) {
-        sessionStorage.setItem("mk_owner_tried", "1"); startOwnerAutoSignIn(); return;
-      }
-      setAuthReady(true);
-    }).catch(() => { /* Fail closed: do not start tracking without restored auth. */ });
+    import("./firebase")
+      .then(({ auth }) => auth.authStateReady().then(() => auth))
+      .then((auth) => {
+        if (!active) return;
+        const u = auth.currentUser;
+        const owner = Boolean(u?.emailVerified && u.email?.toLowerCase() === ADMIN_EMAIL);
+        if (owner) {
+          setTrackingOptOut(true);
+          setIsOwner(true);
+        }
+        if (!isAdminHost && fromAdmin() && !owner && !sessionStorage.getItem("mk_owner_tried")) {
+          sessionStorage.setItem("mk_owner_tried", "1");
+          startOwnerAutoSignIn();
+          return;
+        }
+        setAuthReady(true);
+
+        // Start analytics only after auth is restored so owner visits are never counted.
+        if (window.location.hash.includes("id_token=")) { setTrackingOptOut(true); return; }
+        const q = new URLSearchParams(window.location.search);
+        if (q.get("notrack") === "1") setTrackingOptOut(true);
+        if (q.get("track") === "1" && !owner) setTrackingOptOut(false);
+        startHeartbeat();
+        startSessionClock();
+      })
+      .catch(() => {
+        if (active) setAuthReady(true);
+      });
     return () => { active = false; };
   }, []);
-  useEffect(() => {
-    if (!authReady) return;
-    if (window.location.hash.includes("id_token=")) { setTrackingOptOut(true); return; }
-    const q = new URLSearchParams(window.location.search);
-    if (q.get("notrack") === "1") setTrackingOptOut(true);
-    if (q.get("track") === "1" && !(auth.currentUser?.emailVerified && auth.currentUser?.email?.toLowerCase() === ADMIN_EMAIL)) setTrackingOptOut(false);
-    startHeartbeat();
-    startSessionClock();
-  }, [authReady]);
+
   if (!authReady) return null;
-  if (window.location.hash.includes("id_token=")) return <Admin />;
+  if (window.location.hash.includes("id_token=")) {
+    return <Suspense fallback={null}><Admin /></Suspense>;
+  }
   return (
-    <BrowserRouter><PageMetadata /><ArabicRedirect />
-      {!isAdminHost && window.location.pathname !== "/owner-access" && <OwnerNotifications />}
-      <Routes>
-        {isAdminHost && <Route path="*" element={<Admin />} />}
-        {!isAdminHost && <Route path="/owner-access" element={<Admin />} />}
-        {!isAdminHost && <Route path="/admin-218405" element={<Navigate to="/" replace />} />}
-        <Route
-          path="*"
-          element={
-            <>
+    <BrowserRouter>
+      <PageMetadata />
+      <ArabicRedirect />
+      <ScrollManager />
+      {!isAdminHost && isOwner && window.location.pathname !== "/owner-access" && (
+        <Suspense fallback={null}><OwnerNotifications /></Suspense>
+      )}
+      <Suspense fallback={null}>
+        <Routes>
+          {isAdminHost && <Route path="*" element={<Admin />} />}
+          {!isAdminHost && <Route path="/owner-access" element={<Admin />} />}
+          {!isAdminHost && <Route path="/admin-218405" element={<Navigate to="/" replace />} />}
+          <Route
+            path="*"
+            element={
               <Routes>
                 <Route path="/" element={<><main><Home /></main><WhatsAppFloat /><AdminPill /></>} />
                 <Route path="/ar" element={<><main><Home ar /></main><WhatsAppFloat /><AdminPill /></>} />
@@ -217,10 +286,10 @@ export default function App() {
                 <Route path="/works/:cat" element={<><Works /><WhatsAppFloat /><AdminPill /></>} />
                 <Route path="/ar/works/:cat" element={<><Works ar /><WhatsAppFloat /><AdminPill /></>} />
               </Routes>
-            </>
-          }
-        />
-      </Routes>
+            }
+          />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }
