@@ -8,11 +8,15 @@ import { defineConfig } from "vite";
 function localPreviewPlugin() {
   const mapPath = "D:/Antigravity/scratch/portfolio-audit/preview_local_map.json";
   let cachedMap = null;
+  let cachedMtime = 0;
   function loadMap() {
-    if (cachedMap) return cachedMap;
     try {
       if (fs.existsSync(mapPath)) {
-        cachedMap = JSON.parse(fs.readFileSync(mapPath, "utf8"));
+        const mtime = fs.statSync(mapPath).mtimeMs;
+        if (!cachedMap || mtime !== cachedMtime) {
+          cachedMap = JSON.parse(fs.readFileSync(mapPath, "utf8"));
+          cachedMtime = mtime;
+        }
       }
     } catch {
       cachedMap = {};

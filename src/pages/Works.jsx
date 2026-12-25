@@ -5,6 +5,7 @@ import { thumb, embedUrl } from "../youtube";
 import { SiteNav } from "../App";
 import { useOwner } from "../ownerTools";
 import { INDUSTRIES, ORDER_DOC_ID, industryOrder, sectorList } from "../sectors";
+import { applyPreviewWorksOrder } from "../previewSectorPlan";
 import { getCachedVideos, fetchVideosDocs, invalidateVideosCache } from "../dataCache";
 import VideoThumb from "../components/VideoThumb";
 import SiteFooter from "../components/SiteFooter";
@@ -61,7 +62,7 @@ function parseDocs(docs) {
         ? { ...v, url: "https://res.cloudinary.com/m6ukdjvl/video/upload/v1795649072/1-virone-ad23.mp4" }
         : v
     );
-  const all = raw.filter((v) => !v.deleted).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const all = applyPreviewWorksOrder(raw.filter((v) => !v.deleted));
   return { orderDoc, raw, all };
 }
 
