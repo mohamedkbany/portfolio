@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams, Link } from "react-router-dom";
-import { db } from "../firebase";
-import { collection, getDocs } from "firebase/firestore";
 import { trackVisit, trackVideoPlay } from "../analytics";
 import { thumb, embedUrl } from "../youtube";
-import PlayerOverlay from "../PlayerOverlay";
 import { SiteNav } from "../App";
-import { useOwner, OwnerBar, CardControls } from "../ownerTools";
+import { useOwner } from "../ownerTools";
 import { INDUSTRIES, ORDER_DOC_ID, industryOrder, sectorList } from "../sectors";
+import { getCachedVideos, fetchVideosDocs, invalidateVideosCache } from "../dataCache";
 import VideoThumb from "../components/VideoThumb";
 import SiteFooter from "../components/SiteFooter";
+
+const PlayerOverlay = lazy(() => import("../PlayerOverlay"));
+const OwnerBar = lazy(() => import("../ownerControls").then((m) => ({ default: m.OwnerBar })));
+const CardControls = lazy(() => import("../ownerControls").then((m) => ({ default: m.CardControls })));
 
 const CATS = [
   { key: "ai", en: "AI Ads", ar: "إعلانات AI", shortEn: "AI", shortAr: "AI" },
@@ -27,17 +29,37 @@ const TITLES = {
 
 const PAGE_SIZE = 24;
 
+function parseDocs(docs) {
+  const orderDoc = docs.find((d) => d.id === ORDER_DOC_ID) || {};
+  const raw = docs
+    .filter((v) => !v.id.startsWith("_"))
+    .map((v) =>
+      v.id === "OHkdV3yEbsNBHUsfCDXW"
+        ? { ...v, url: "https://res.cloudinary.com/m6ukdjvl/video/upload/v1795649072/1-virone-ad23.mp4" }
+        : v
+    );
+  const all = raw.filter((v) => !v.deleted).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  return { orderDoc, raw, all };
+}
+
 export default function Works({ ar = false, hub = false }) {
   const { cat: paramCat } = useParams();
   const cat = hub ? "all" : paramCat || "ai";
-  const [videos, setVideos] = useState([]);
-  const [savedOrder, setSavedOrder] = useState({});
-  const [loading, setLoading] = useState(true);
+
+  // Hydrate instantly from cache so switching between Home / All / AI / Motion / Editing / TV is 0ms.
+  const initialParsed = useMemo(() => {
+    const cached = getCachedVideos();
+    return cached ? parseDocs(cached) : null;
+  }, []);
+
+  const [videos, setVideos] = useState(() => initialParsed?.all || []);
+  const [savedOrder, setSavedOrder] = useState(() => initialParsed?.orderDoc || {});
+  const [allRaw, setAllRaw] = useState(() => initialParsed?.raw || []);
+  const [loading, setLoading] = useState(() => !initialParsed);
   const [shown, setShown] = useState(PAGE_SIZE);
   const [playing, setPlaying] = useState(null);
   const [kind, setKind] = useState("short");
   const owner = useOwner();
-  const [allRaw, setAllRaw] = useState([]);
   const [search, setSearch] = useSearchParams();
 
   const activeSector = search.get("sector") || "";
@@ -59,7 +81,7 @@ export default function Works({ ar = false, hub = false }) {
         const matched = sectorList(basePool, k, savedOrder.sectors && savedOrder.sectors[k]).filter(
           (v) => cat === "all" || v.category === cat
         );
-        return { ...meta, count: matched.length };
+        return { ...meta, hasItems: matched.length > 0 };
       })
       .filter(Boolean);
   }, [basePool, cat, savedOrder]);
@@ -99,24 +121,20 @@ export default function Works({ ar = false, hub = false }) {
 
   useEffect(() => {
     setShown(PAGE_SIZE);
+    setPlaying(null);
   }, [cat, activeKind, activeSector]);
 
-  function loadVideos() {
-    setLoading(true);
-    return getDocs(collection(db, "videos"))
-      .then((s) => {
-        const docs = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setSavedOrder(docs.find((d) => d.id === ORDER_DOC_ID) || {});
-        const raw = docs
-          .filter((v) => !v.id.startsWith("_"))
-          .map((v) =>
-            v.id === "OHkdV3yEbsNBHUsfCDXW"
-              ? { ...v, url: "https://res.cloudinary.com/m6ukdjvl/video/upload/v1795649072/1-virone-ad23.mp4" }
-              : v
-          );
-        setAllRaw(raw);
-        const all = raw.filter((v) => !v.deleted);
-        setVideos(all.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
+  function loadVideos(force = false) {
+    if (force) {
+      invalidateVideosCache();
+      setLoading(true);
+    }
+    return fetchVideosDocs({ force })
+      .then((docs) => {
+        const p = parseDocs(docs);
+        setSavedOrder(p.orderDoc);
+        setAllRaw(p.raw);
+        setVideos(p.all);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -124,9 +142,9 @@ export default function Works({ ar = false, hub = false }) {
 
   useEffect(() => {
     trackVisit();
-    loadVideos();
-    setPlaying(null);
-  }, [cat]);
+    loadVideos(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // VideoObject markup for the videos on this page.
   useEffect(() => {
@@ -208,7 +226,6 @@ export default function Works({ ar = false, hub = false }) {
 
   return (
     <section className="works" dir={ar ? "rtl" : "ltr"}>
-      <style>{`.works h1{font-size:42px;margin:22px 0 18px}@media(max-width:650px){.works h1{font-size:28px;margin:16px 0 12px}}`}</style>
       <div className="works-top">
         <Link to={ar ? "/ar" : "/"} className="back-btn">
           {ar ? "→" : "←"} {t("Back", "رجوع")}
@@ -236,7 +253,7 @@ export default function Works({ ar = false, hub = false }) {
         ))}
       </div>
 
-      {!loading && orderedIndustries.some((i) => i.count > 0) && (
+      {!loading && orderedIndustries.some((i) => i.hasItems) && (
         <div className="works-subbar">
           <div className="industry-filter-bar" role="group" aria-label={t("Filter by industry", "تصفية حسب المجال")}>
             <button
@@ -246,10 +263,9 @@ export default function Works({ ar = false, hub = false }) {
               onClick={() => setSectorFilter("")}
             >
               {t("All Industries", "كل المجالات")}
-              <span>{basePool.length}</span>
             </button>
             {orderedIndustries
-              .filter((ind) => ind.count > 0 || ind.key === activeSector)
+              .filter((ind) => ind.hasItems || ind.key === activeSector)
               .map((ind) => (
                 <button
                   type="button"
@@ -259,7 +275,6 @@ export default function Works({ ar = false, hub = false }) {
                   onClick={() => setSectorFilter(ind.key)}
                 >
                   {ar ? ind.ar : ind.en}
-                  <span>{ind.count}</span>
                 </button>
               ))}
           </div>
@@ -283,7 +298,9 @@ export default function Works({ ar = false, hub = false }) {
       )}
 
       {owner && !hub && (
-        <OwnerBar category={cat} allVideos={allRaw} onChanged={loadVideos} defaultType={activeKind || "short"} />
+        <Suspense fallback={null}>
+          <OwnerBar category={cat} allVideos={allRaw} onChanged={() => loadVideos(true)} defaultType={activeKind || "short"} />
+        </Suspense>
       )}
 
       <div className={galleryClass}>
@@ -310,7 +327,9 @@ export default function Works({ ar = false, hub = false }) {
             return owner && !hub ? (
               <div key={v.id} style={{ position: "relative" }}>
                 {cardEl}
-                <CardControls list={shownList} allVideos={allRaw} index={i} onChanged={loadVideos} />
+                <Suspense fallback={null}>
+                  <CardControls list={shownList} allVideos={allRaw} index={i} onChanged={() => loadVideos(true)} />
+                </Suspense>
               </div>
             ) : (
               cardEl
@@ -330,7 +349,7 @@ export default function Works({ ar = false, hub = false }) {
 
       {!loading && shownList.length > shown && (
         <button type="button" className="btn load-more" onClick={() => setShown((n) => n + PAGE_SIZE)}>
-          {t(`Load more (${shownList.length - shown} left)`, `شوف أكتر (فاضل ${shownList.length - shown})`)}
+          {t("Load more", "عرض المزيد")}
         </button>
       )}
 
@@ -339,13 +358,15 @@ export default function Works({ ar = false, hub = false }) {
       </div>
 
       {playing && (
-        <PlayerOverlay
-          video={playing}
-          playlist={shownList}
-          suggestions={suggestionsFor(playing)}
-          onClose={() => setPlaying(null)}
-          onPick={(v) => setPlaying(v)}
-        />
+        <Suspense fallback={null}>
+          <PlayerOverlay
+            video={playing}
+            playlist={shownList}
+            suggestions={suggestionsFor(playing)}
+            onClose={() => setPlaying(null)}
+            onPick={(v) => setPlaying(v)}
+          />
+        </Suspense>
       )}
     </section>
   );

@@ -106,6 +106,8 @@ function withHead(html, page) {
     .replace(/<meta name="description"[^>]*>/i, '')
     .replace(/<link rel="canonical"[^>]*>/gi, '')
     .replace(/<link rel="alternate"[^>]*>/gi, '')
+    .replace(/<link[^>]*href="http:\/\/127\.0\.0\.1:[^"]*"[^>]*>/gi, '')
+    .replace(/<link rel="stylesheet" as="style"([^>]*)>/gi, '<link rel="preload" as="style"$1>')
     .replace(/<meta (?:property|name)="(?:og|twitter):[^"]*"[^>]*>/gi, '')
     .replace(/<html[^>]*>/i, '');
   const lang = page.lang === 'ar' ? 'ar' : 'en';
@@ -224,7 +226,7 @@ async function main() {
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex" />
 <title>Page not found | Mohamed Kbany</title>
-<link rel="icon" type="image/webp" href="/logo.webp" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#150a20;color:#f7f0fa;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;padding:24px}a{color:#e0a6ef}h1{font-size:26px;margin:0 0 10px}p{color:#d3c4db;margin:0 0 22px}</style>
 </head>
 <body>

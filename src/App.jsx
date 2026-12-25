@@ -1,13 +1,14 @@
 import { BrowserRouter, Routes, Route, Navigate, Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { auth, ADMIN_EMAIL } from "./firebase";
-import OwnerNotifications from "./OwnerNotifications";
+import { Suspense, lazy, useEffect, useState } from "react";
+import { ADMIN_EMAIL } from "./firebase-meta";
 import Home from "./pages/Home";
 import pageMetadata from "./page-metadata.json";
-import Works from "./pages/Works";
-import Admin from "./pages/Admin";
 import { consumeOwnerRedirect, startOwnerAutoSignIn } from "./ownerTools";
-import { trackCvDownload, startHeartbeat, startSessionClock, setTrackingOptOut } from "./analytics";
+import { startHeartbeat, startSessionClock, setTrackingOptOut } from "./analytics";
+
+const Works = lazy(() => import("./pages/Works"));
+const Admin = lazy(() => import("./pages/Admin"));
+const OwnerNotifications = lazy(() => import("./OwnerNotifications"));
 
 const WA = "https://wa.me/201025510624?text=Hello!%20I'm%20interested%20in%20professional%20video%20editing%20services.";
 
@@ -87,7 +88,7 @@ function Footer() {
 function WhatsAppFloat() {
   const { pathname } = useLocation();
   const [ar, setAr] = useState(() => {
-    try { return document.documentElement.dir === "rtl" || localStorage.getItem("mk_language") === "ar"; } catch (e) { return false; }
+    try { return document.documentElement.dir === "rtl" || localStorage.getItem("mk_language") === "ar"; } catch { return false; }
   });
   useEffect(() => {
     const sync = () => setAr(document.documentElement.dir === "rtl");
@@ -130,12 +131,12 @@ try {
     const clean = window.location.pathname + (q.toString() ? "?" + q.toString() : "") + window.location.hash;
     window.history.replaceState(null, "", clean);
   }
-} catch (e) {}
+} catch {}
 
 consumeOwnerRedirect();
 
 function fromAdmin() {
-  try { return sessionStorage.getItem("mk_from_admin") === "1"; } catch (e) { return false; }
+  try { return sessionStorage.getItem("mk_from_admin") === "1"; } catch { return false; }
 }
 
 export function AdminPill() {
@@ -153,19 +154,25 @@ export function AdminPill() {
 function PageMetadata() {
   const { pathname } = useLocation();
   useEffect(() => {
-    const m = pageMetadata.find(p => p.path === pathname);
+    const m = pageMetadata.find((p) => p.path === pathname);
     if (!m) return;
     document.title = m.title;
-    const content = { description: m.description, 'og:title': m.title, 'og:description': m.description, 'og:url': location.origin + pathname, 'twitter:title': m.title, 'twitter:description': m.description };
-    Object.entries(content).forEach(([key,value]) => document.querySelector(`meta[name="${key}"],meta[property="${key}"]`)?.setAttribute('content',value));
-    document.querySelector('link[rel="canonical"]')?.setAttribute('href', location.origin + pathname);
+    const content = {
+      description: m.description,
+      "og:title": m.title,
+      "og:description": m.description,
+      "og:url": location.origin + pathname,
+      "twitter:title": m.title,
+      "twitter:description": m.description,
+    };
+    Object.entries(content).forEach(([key, value]) =>
+      document.querySelector(`meta[name="${key}"],meta[property="${key}"]`)?.setAttribute("content", value)
+    );
+    document.querySelector('link[rel="canonical"]')?.setAttribute("href", location.origin + pathname);
   }, [pathname]);
   return null;
 }
 
-// Arabic lives on its own URLs (/ar, /ar/works/ai ...) so Google can index it.
-// A visitor whose browser or saved choice is Arabic, landing on an English URL
-// from an old link, is moved to the matching Arabic page once.
 const AR_PATHS = {
   "/": "/ar",
   "/works": "/ar/works",
@@ -183,7 +190,7 @@ function ArabicRedirect() {
     const to = AR_PATHS[pathname];
     if (!to) return;
     let saved = null;
-    try { saved = localStorage.getItem("mk_language"); } catch (e) {}
+    try { saved = localStorage.getItem("mk_language"); } catch {}
     const asked = new URLSearchParams(search).get("lang");
     const browserAr = (((navigator.languages && navigator.languages[0]) || navigator.language || "en") + "").toLowerCase().startsWith("ar");
     const want = asked === "ar" || asked === "en" ? asked : saved === "ar" || saved === "en" ? saved : browserAr ? "ar" : "en";
@@ -214,42 +221,63 @@ function ScrollManager() {
 }
 
 export default function App() {
-  const [authReady, setAuthReady] = useState(false);
+  const needsAuthGate = isAdminHost || fromAdmin() || window.location.pathname === "/owner-access" || window.location.hash.includes("id_token=");
+  const [authReady, setAuthReady] = useState(!needsAuthGate);
+  const [isOwner, setIsOwner] = useState(false);
+
   useEffect(() => {
     let active = true;
-    auth.authStateReady().then(() => {
-      if (!active) return;
-      const u = auth.currentUser;
-      if (u?.emailVerified && u.email?.toLowerCase() === ADMIN_EMAIL) setTrackingOptOut(true);
-      if (!isAdminHost && fromAdmin() && !(u?.emailVerified && u.email?.toLowerCase() === ADMIN_EMAIL) && !sessionStorage.getItem("mk_owner_tried")) {
-        sessionStorage.setItem("mk_owner_tried", "1"); startOwnerAutoSignIn(); return;
-      }
-      setAuthReady(true);
-    }).catch(() => { /* Fail closed: do not start tracking without restored auth. */ });
+    import("./firebase")
+      .then(({ auth }) => auth.authStateReady().then(() => auth))
+      .then((auth) => {
+        if (!active) return;
+        const u = auth.currentUser;
+        const owner = Boolean(u?.emailVerified && u.email?.toLowerCase() === ADMIN_EMAIL);
+        if (owner) {
+          setTrackingOptOut(true);
+          setIsOwner(true);
+        }
+        if (!isAdminHost && fromAdmin() && !owner && !sessionStorage.getItem("mk_owner_tried")) {
+          sessionStorage.setItem("mk_owner_tried", "1");
+          startOwnerAutoSignIn();
+          return;
+        }
+        setAuthReady(true);
+
+        // Start analytics only after auth is restored so owner visits are never counted.
+        if (window.location.hash.includes("id_token=")) { setTrackingOptOut(true); return; }
+        const q = new URLSearchParams(window.location.search);
+        if (q.get("notrack") === "1") setTrackingOptOut(true);
+        if (q.get("track") === "1" && !owner) setTrackingOptOut(false);
+        startHeartbeat();
+        startSessionClock();
+      })
+      .catch(() => {
+        if (active) setAuthReady(true);
+      });
     return () => { active = false; };
   }, []);
-  useEffect(() => {
-    if (!authReady) return;
-    if (window.location.hash.includes("id_token=")) { setTrackingOptOut(true); return; }
-    const q = new URLSearchParams(window.location.search);
-    if (q.get("notrack") === "1") setTrackingOptOut(true);
-    if (q.get("track") === "1" && !(auth.currentUser?.emailVerified && auth.currentUser?.email?.toLowerCase() === ADMIN_EMAIL)) setTrackingOptOut(false);
-    startHeartbeat();
-    startSessionClock();
-  }, [authReady]);
+
   if (!authReady) return null;
-  if (window.location.hash.includes("id_token=")) return <Admin />;
+  if (window.location.hash.includes("id_token=")) {
+    return <Suspense fallback={null}><Admin /></Suspense>;
+  }
   return (
-    <BrowserRouter><PageMetadata /><ArabicRedirect /><ScrollManager />
-      {!isAdminHost && window.location.pathname !== "/owner-access" && <OwnerNotifications />}
-      <Routes>
-        {isAdminHost && <Route path="*" element={<Admin />} />}
-        {!isAdminHost && <Route path="/owner-access" element={<Admin />} />}
-        {!isAdminHost && <Route path="/admin-218405" element={<Navigate to="/" replace />} />}
-        <Route
-          path="*"
-          element={
-            <>
+    <BrowserRouter>
+      <PageMetadata />
+      <ArabicRedirect />
+      <ScrollManager />
+      {!isAdminHost && isOwner && window.location.pathname !== "/owner-access" && (
+        <Suspense fallback={null}><OwnerNotifications /></Suspense>
+      )}
+      <Suspense fallback={null}>
+        <Routes>
+          {isAdminHost && <Route path="*" element={<Admin />} />}
+          {!isAdminHost && <Route path="/owner-access" element={<Admin />} />}
+          {!isAdminHost && <Route path="/admin-218405" element={<Navigate to="/" replace />} />}
+          <Route
+            path="*"
+            element={
               <Routes>
                 <Route path="/" element={<><main><Home /></main><WhatsAppFloat /><AdminPill /></>} />
                 <Route path="/ar" element={<><main><Home ar /></main><WhatsAppFloat /><AdminPill /></>} />
@@ -258,10 +286,10 @@ export default function App() {
                 <Route path="/works/:cat" element={<><Works /><WhatsAppFloat /><AdminPill /></>} />
                 <Route path="/ar/works/:cat" element={<><Works ar /><WhatsAppFloat /><AdminPill /></>} />
               </Routes>
-            </>
-          }
-        />
-      </Routes>
+            }
+          />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

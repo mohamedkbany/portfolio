@@ -1,6 +1,5 @@
 import { TRACKING_VERSION, VIEW_SECONDS, burstReason } from "./traffic-policy";
-import { db, auth, ADMIN_EMAIL, CV_DOC, FB_PROJECT_ID, FB_API_KEY } from "./firebase";
-import { doc, setDoc, addDoc, updateDoc, collection, serverTimestamp, increment } from "firebase/firestore";
+import { ADMIN_EMAIL, CV_DOC, FB_PROJECT_ID, FB_API_KEY } from "./firebase-meta";
 
 // Honor ?notrack=1 / ?track=1 at module load, before any component effect runs,
 // so even the very first page view of a notrack link is never recorded.
@@ -8,21 +7,40 @@ try {
   const q = new URLSearchParams(window.location.search);
   if (q.get("notrack") === "1") localStorage.setItem("mk_optout", "1");
   if (q.get("track") === "1") localStorage.removeItem("mk_optout");
-} catch (e) {}
+} catch {}
+
+let cachedAuthRef = null;
+let fbReadyPromise = null;
+
+function getFbReady() {
+  if (!fbReadyPromise) {
+    fbReadyPromise = import("./firebase-client").then(async (fb) => {
+      cachedAuthRef = fb.auth;
+      await fb.auth.authStateReady().catch(() => {});
+      return { db: fb.db, auth: fb.auth, fs: fb };
+    });
+  }
+  return fbReadyPromise;
+}
 
 // The owner's own visits are kept out of the visitor numbers by design. This
 // switch (off unless he turns it on in the admin panel) records them anyway,
 // tagged ownerDevice, so he can see tracking working without polluting stats.
 export function ownVisitsEnabled() {
-  try { return localStorage.getItem("mk_owner_track") === "1"; } catch (e) { return false; }
+  try { return localStorage.getItem("mk_owner_track") === "1"; } catch { return false; }
 }
 export function setOwnVisitsEnabled(on) {
   try {
     if (on) localStorage.setItem("mk_owner_track", "1"); else localStorage.removeItem("mk_owner_track");
-  } catch (e) {}
+  } catch {}
 }
 export function isOwnerSession() {
-  try { return !!(auth.currentUser?.emailVerified && auth.currentUser.email?.toLowerCase() === ADMIN_EMAIL); } catch (e) { return false; }
+  try {
+    const u = cachedAuthRef?.currentUser;
+    return !!(u?.emailVerified && u.email?.toLowerCase() === ADMIN_EMAIL);
+  } catch {
+    return false;
+  }
 }
 
 export function trackingDisabled() {
@@ -30,7 +48,7 @@ export function trackingDisabled() {
     if (window.location.pathname === "/owner-access" || window.location.hostname === "mk-admin-7f3a9c.vercel.app") return true;
     if (isOwnerSession()) return !ownVisitsEnabled();
     return localStorage.getItem("mk_optout") === "1";
-  } catch (e) {
+  } catch {
     return false;
   }
 }
@@ -39,7 +57,7 @@ export function setTrackingOptOut(on) {
   try {
     if (on) localStorage.setItem("mk_optout", "1");
     else localStorage.removeItem("mk_optout");
-  } catch (e) {}
+  } catch {}
 }
 
 let memVisitorId = null;
@@ -48,11 +66,11 @@ export function visitorId() {
   // used to hand out a new id on every event (one visit counted as two people).
   if (memVisitorId) return memVisitorId;
   let id = null;
-  try { id = localStorage.getItem("mk_visitor_id"); } catch (e) {}
-  if (!id) { try { id = sessionStorage.getItem("mk_visitor_id"); } catch (e) {} }
+  try { id = localStorage.getItem("mk_visitor_id"); } catch {}
+  if (!id) { try { id = sessionStorage.getItem("mk_visitor_id"); } catch {} }
   if (!id) id = "v_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
-  try { localStorage.setItem("mk_visitor_id", id); } catch (e) {}
-  try { sessionStorage.setItem("mk_visitor_id", id); } catch (e) {}
+  try { localStorage.setItem("mk_visitor_id", id); } catch {}
+  try { sessionStorage.setItem("mk_visitor_id", id); } catch {}
   memVisitorId = id;
   return id;
 }
@@ -60,13 +78,13 @@ export function visitorId() {
 // Session state stays in this tab and expires after 30 minutes of inactivity.
 function trafficState() {
   let state;
-  try { state = JSON.parse(sessionStorage.getItem("mk_traffic_v2") || "null"); } catch (e) {}
+  try { state = JSON.parse(sessionStorage.getItem("mk_traffic_v2") || "null"); } catch {}
   if (!state || Date.now() - state.lastAt > 1800000) state = { id: crypto.randomUUID(), lastAt: Date.now(), opens: [], quarantined: false };
   return state;
 }
 function saveTraffic(state) {
   state.lastAt = Date.now();
-  try { sessionStorage.setItem("mk_traffic_v2", JSON.stringify(state)); } catch (e) {}
+  try { sessionStorage.setItem("mk_traffic_v2", JSON.stringify(state)); } catch {}
 }
 function trafficFields() {
   const state = trafficState(); saveTraffic(state);
@@ -97,7 +115,7 @@ function deviceInfo() {
   const os = /iPhone|iPad|iOS/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "other";
   const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|TikTok|LinkedInApp|Snapchat|Telegram/i.test(ua) ? (ua.match(/Instagram|WhatsApp|TikTok|LinkedInApp|Snapchat|Telegram|FBAN|FBAV/i) || ["app"])[0].replace(/FBAN|FBAV/i, "Facebook") : "";
   const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "other";
-  return { device, os, browser, inApp, screenW: window.screen?.width || 0, lang: (navigator.language || "").slice(0, 12), tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; } })() };
+  return { device, os, browser, inApp, screenW: window.screen?.width || 0, lang: (navigator.language || "").slice(0, 12), tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } })() };
 }
 // UTM tags on the landing link are what make traffic from each place he posts
 // attributable. The first visit of a session reads them and remembers them, so
@@ -105,7 +123,7 @@ function deviceInfo() {
 // carries the same campaign instead of looking like plain direct traffic.
 function readCampaign() {
   let q = null;
-  try { q = new URLSearchParams(window.location.search); } catch (e) {}
+  try { q = new URLSearchParams(window.location.search); } catch {}
   const out = {};
   if (!q) return out;
   const cut = (v) => String(v || "").trim().slice(0, 80);
@@ -120,14 +138,14 @@ function rememberCampaign() {
   try {
     const found = readCampaign();
     if (Object.keys(found).length) sessionStorage.setItem("mk_campaign", JSON.stringify(found));
-  } catch (e) {}
+  } catch {}
 }
 function campaignFields() {
-  try { return JSON.parse(sessionStorage.getItem("mk_campaign") || "{}"); } catch (e) { return {}; }
+  try { return JSON.parse(sessionStorage.getItem("mk_campaign") || "{}"); } catch { return {}; }
 }
 function trafficSource() {
   let host = "";
-  try { host = new URL(document.referrer).hostname.replace(/^www\./, ""); } catch (e) {}
+  try { host = new URL(document.referrer).hostname.replace(/^www\./, ""); } catch {}
   if (host === window.location.hostname) host = "";
   const found = { ...campaignFields(), ...readCampaign() };
   const source = found.utmSource || host || "direct";
@@ -146,30 +164,34 @@ async function resolveGeo() {
   try {
     const j = await fetchJson("https://ipwho.is/");
     if (j && j.success !== false && j.country) return { country: String(j.country), countryCode: String(j.country_code || ""), city: String(j.city || "") };
-  } catch (e) {}
+  } catch {}
   try {
     const j = await fetchJson("https://ipapi.co/json/");
     if (j && j.country_name) return { country: String(j.country_name), countryCode: String(j.country_code || ""), city: String(j.city || "") };
-  } catch (e) {}
+  } catch {}
   try {
     const t = await fetchJson("https://www.cloudflare.com/cdn-cgi/trace", 1500, true);
     const m = /loc=([A-Z]{2})/.exec(t);
-    if (m) { let name = m[1]; try { name = new Intl.DisplayNames(["en"], { type: "region" }).of(m[1]) || m[1]; } catch (e) {} return { country: name, countryCode: m[1], city: "" }; }
-  } catch (e) {}
+    if (m) { let name = m[1]; try { name = new Intl.DisplayNames(["en"], { type: "region" }).of(m[1]) || m[1]; } catch {} return { country: name, countryCode: m[1], city: "" }; }
+  } catch {}
   return {};
 }
 
 export function logEvent(type, extra = {}) {
   if (trackingDisabled()) return;
-  const p = addDoc(collection(db, "analytics"), {
-    type,
-    visitorId: visitorId(),
-    page: window.location.pathname,
-    createdAt: serverTimestamp(),
-    ...trafficFields(),
-    ...extra,
-  });
-  p.catch(() => {});
+  const page = window.location.pathname;
+  const vid = visitorId();
+  getFbReady().then(({ db, fs }) => {
+    if (trackingDisabled()) return;
+    return fs.addDoc(fs.collection(db, "analytics"), {
+      type,
+      visitorId: vid,
+      page,
+      createdAt: fs.serverTimestamp(),
+      ...trafficFields(),
+      ...extra,
+    });
+  }).catch(() => {});
 }
 
 // Persist an admin Notifications entry for alert-worthy events. Written by the
@@ -178,18 +200,22 @@ export function logEvent(type, extra = {}) {
 // purged by the sweep, so they never accumulate as visible noise.
 export function notify(type, title, message, icon, extra = {}) {
   if (trackingDisabled()) return;
-  if (isOwnerSession()) return; // his own test visits never ring the notification bell
-  addDoc(collection(db, "notifications"), {
-    type,
-    title,
-    message,
-    icon,
-    read: false,
-    visitorId: visitorId(),
-    page: window.location.pathname,
-    createdAt: serverTimestamp(),
-    ...trafficFields(),
-    ...extra,
+  const page = window.location.pathname;
+  const vid = visitorId();
+  getFbReady().then(({ db, fs }) => {
+    if (trackingDisabled() || isOwnerSession()) return;
+    return fs.addDoc(fs.collection(db, "notifications"), {
+      type,
+      title,
+      message,
+      icon,
+      read: false,
+      visitorId: vid,
+      page,
+      createdAt: fs.serverTimestamp(),
+      ...trafficFields(),
+      ...extra,
+    });
   }).catch(() => {});
 }
 
@@ -199,9 +225,13 @@ export function trackVisit() {
   sessionStorage.setItem("mk_visited", "1");
   rememberCampaign();
   const base = { ...deviceInfo(), ...trafficSource() };
-  // Wait at most ~1.5 s for the country so the visit is one single write.
-  resolveGeo().catch(() => ({})).then((geo) => {
-    if (trackingDisabled()) return;
+  // Wait for auth restoration + geo in background so owner sessions are never tracked
+  // while the page itself paints immediately on frame 0.
+  Promise.all([
+    getFbReady().catch(() => null),
+    resolveGeo().catch(() => ({})),
+  ]).then(([fb, geo]) => {
+    if (!fb || trackingDisabled()) return;
     logEvent("visit", { ...base, ...geo });
     const where = geo.country ? ` \u00b7 ${geo.country}` : "";
     notify("visit", "New visit", `New visit on ${window.location.pathname}${where} \u00b7 ${base.device}`, "\u{1F441}");
@@ -232,7 +262,7 @@ function toField(v) {
 export function beaconEvent(type, extra = {}) {
   if (trackingDisabled()) return;
   const fields = {
-    ...Object.fromEntries(Object.entries(trafficFields()).map(([k,v]) => [k, toField(v)])),
+    ...Object.fromEntries(Object.entries(trafficFields()).map(([k, v]) => [k, toField(v)])),
     type: toField(type),
     visitorId: toField(visitorId()),
     page: toField(window.location.pathname),
@@ -246,7 +276,7 @@ export function beaconEvent(type, extra = {}) {
       body: JSON.stringify({ fields }),
       keepalive: true,
     }).catch(() => {});
-  } catch (e) {}
+  } catch {}
 }
 
 let watchFlush = null;
@@ -262,7 +292,7 @@ function flushSession(reason) {
   const secs = (Date.now() - visStart) / 1000;
   visStart = null;
   // Flush any in-progress video watch first, so watch depth survives a tab close.
-  try { if (watchFlush) watchFlush(); } catch (e) {}
+  try { if (watchFlush) watchFlush(); } catch {}
   if (secs >= 1) beaconEvent("session_end", { seconds: secs, reason });
 }
 
@@ -287,7 +317,10 @@ export function trackVideoPlay(v) { trackVideoOpen(v); }
 
 export function bumpLogoViews(logoId) {
   if (trackingDisabled()) return;
-  setDoc(doc(db, "Logos", logoId), { views: increment(1) }, { merge: true }).catch(() => {});
+  getFbReady().then(({ db, fs }) => {
+    if (trackingDisabled()) return;
+    return fs.setDoc(fs.doc(db, "Logos", logoId), { views: fs.increment(1) }, { merge: true });
+  }).catch(() => {});
 }
 
 export function trackLogoOpen(l) {
@@ -298,7 +331,10 @@ export function trackLogoOpen(l) {
 
 export function trackCvDownload() {
   if (trackingDisabled()) return;
-  setDoc(doc(db, "Cv", CV_DOC), { views: increment(1) }, { merge: true }).catch(() => {});
+  getFbReady().then(({ db, fs }) => {
+    if (trackingDisabled()) return;
+    return fs.setDoc(fs.doc(db, "Cv", CV_DOC), { views: fs.increment(1) }, { merge: true });
+  }).catch(() => {});
   logEvent("cv_download");
   notify("cv", "CV Download", "Someone downloaded your CV.", "\u{1F4C4}");
 }
