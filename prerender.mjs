@@ -27,11 +27,51 @@ const pages = JSON.parse(fs.readFileSync('src/page-metadata.json', 'utf8'));
 
 const escape = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
+// Structured data: who the site is about, and what each page is. Written into
+// the served HTML so Google reads it without running JavaScript.
+function jsonLd(page) {
+  const url = BASE + page.path;
+  const ar = page.lang === 'ar';
+  const person = {
+    "@type": "Person",
+    "@id": BASE + "/#person",
+    name: ar ? "محمد القباني" : "Mohamed Kbany",
+    alternateName: ar ? "Mohamed Kbany" : "محمد القباني",
+    jobTitle: ar ? "مونتير فيديو ومصمم إعلانات بالذكاء الاصطناعي" : "Video Editor & AI Ad Creator",
+    url: ar ? BASE + "/ar" : BASE + "/",
+    image: BASE + "/logo.webp",
+    address: { "@type": "PostalAddress", addressCountry: "EG" },
+    knowsLanguage: ["ar", "en"],
+    knowsAbout: ["Video editing", "Motion graphics", "AI video ads", "TV commercials"]
+  };
+  const website = {
+    "@type": "WebSite",
+    "@id": BASE + "/#website",
+    url: BASE + "/",
+    name: "Mohamed Kbany",
+    inLanguage: ["en", "ar"],
+    publisher: { "@id": BASE + "/#person" }
+  };
+  const webpage = {
+    "@type": page.path.includes("/works") ? "CollectionPage" : "WebPage",
+    "@id": url + "#webpage",
+    url,
+    name: page.title,
+    description: page.description,
+    inLanguage: ar ? "ar" : "en",
+    isPartOf: { "@id": BASE + "/#website" },
+    about: { "@id": BASE + "/#person" },
+    primaryImageOfPage: BASE + "/portfolio-share-v1.jpg"
+  };
+  const json = JSON.stringify({ "@context": "https://schema.org", "@graph": [person, website, webpage] });
+  return `<script type="application/ld+json">${json}</script>`;
+}
+
 function headTags(page) {
   const t = escape(page.title), d = escape(page.description), url = BASE + page.path;
   const en = BASE + (page.lang === 'en' ? page.path : page.alt);
   const ar = BASE + (page.lang === 'ar' ? page.path : page.alt);
-  return `<title>${t}</title>
+  return jsonLd(page) + `\n<title>${t}</title>
 <meta name="description" content="${d}" />
 <link rel="canonical" href="${url}" />
 <link rel="alternate" hreflang="en" href="${en}" />
@@ -168,6 +208,29 @@ async function main() {
   const urls = pages.map((p) => `  <url><loc>${BASE}${p.path}</loc><changefreq>weekly</changefreq><priority>${p.path === '/' || p.path === '/ar' ? '1.0' : '0.8'}</priority></url>`).join('\n');
   fs.writeFileSync(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
   console.log('dist/sitemap.xml');
+
+  // A real 404: Vercel serves this file with HTTP status 404 for any URL that
+  // is not one of the pages above, so Google stops seeing dead links as pages.
+  fs.writeFileSync(path.join(DIST, '404.html'), `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex" />
+<title>Page not found | Mohamed Kbany</title>
+<link rel="icon" type="image/webp" href="/logo.webp" />
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#150a20;color:#f7f0fa;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;padding:24px}a{color:#e0a6ef}h1{font-size:26px;margin:0 0 10px}p{color:#d3c4db;margin:0 0 22px}</style>
+</head>
+<body>
+<div>
+<h1>Page not found</h1>
+<p>This page does not exist. <span lang="ar" dir="rtl">الصفحة غير موجودة.</span></p>
+<p><a href="/">Home</a> &nbsp;·&nbsp; <a href="/ar">النسخة العربية</a> &nbsp;·&nbsp; <a href="/works">Work</a></p>
+</div>
+</body>
+</html>
+`);
+  console.log('dist/404.html');
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
