@@ -22,59 +22,57 @@
       ],
       "destination": "/app-shell.html"
     },
-    {
-      "source": "/works",
-      "destination": "/works/index.html"
-    },
-    {
-      "source": "/works/ai",
-      "destination": "/works/ai/index.html"
-    },
-    {
-      "source": "/works/motion",
-      "destination": "/works/motion/index.html"
-    },
-    {
-      "source": "/works/editing",
-      "destination": "/works/editing/index.html"
-    },
-    {
-      "source": "/works/tv",
-      "destination": "/works/tv/index.html"
-    },
-    {
-      "source": "/ar",
-      "destination": "/ar/index.html"
-    },
-    {
-      "source": "/ar/works",
-      "destination": "/ar/works/index.html"
-    },
-    {
-      "source": "/ar/works/ai",
-      "destination": "/ar/works/ai/index.html"
-    },
-    {
-      "source": "/ar/works/motion",
-      "destination": "/ar/works/motion/index.html"
-    },
-    {
-      "source": "/ar/works/editing",
-      "destination": "/ar/works/editing/index.html"
-    },
-    {
-      "source": "/ar/works/tv",
-      "destination": "/ar/works/tv/index.html"
-    }
+    { "source": "/works", "destination": "/works/index.html" },
+    { "source": "/works/ai", "destination": "/works/ai/index.html" },
+    { "source": "/works/motion", "destination": "/works/motion/index.html" },
+    { "source": "/works/editing", "destination": "/works/editing/index.html" },
+    { "source": "/works/tv", "destination": "/works/tv/index.html" },
+    { "source": "/industries/perfume", "destination": "/industries/perfume/index.html" },
+    { "source": "/industries/pharmacy", "destination": "/industries/pharmacy/index.html" },
+    { "source": "/industries/beauty", "destination": "/industries/beauty/index.html" },
+    { "source": "/industries/fashion", "destination": "/industries/fashion/index.html" },
+    { "source": "/industries/sports", "destination": "/industries/sports/index.html" },
+    { "source": "/industries/electronics", "destination": "/industries/electronics/index.html" },
+    { "source": "/industries/food", "destination": "/industries/food/index.html" },
+    { "source": "/industries/ugc", "destination": "/industries/ugc/index.html" },
+    { "source": "/ar", "destination": "/ar/index.html" },
+    { "source": "/ar/works", "destination": "/ar/works/index.html" },
+    { "source": "/ar/works/ai", "destination": "/ar/works/ai/index.html" },
+    { "source": "/ar/works/motion", "destination": "/ar/works/motion/index.html" },
+    { "source": "/ar/works/editing", "destination": "/ar/works/editing/index.html" },
+    { "source": "/ar/works/tv", "destination": "/ar/works/tv/index.html" },
+    { "source": "/ar/industries/perfume", "destination": "/ar/industries/perfume/index.html" },
+    { "source": "/ar/industries/pharmacy", "destination": "/ar/industries/pharmacy/index.html" },
+    { "source": "/ar/industries/beauty", "destination": "/ar/industries/beauty/index.html" },
+    { "source": "/ar/industries/fashion", "destination": "/ar/industries/fashion/index.html" },
+    { "source": "/ar/industries/sports", "destination": "/ar/industries/sports/index.html" },
+    { "source": "/ar/industries/electronics", "destination": "/ar/industries/electronics/index.html" },
+    { "source": "/ar/industries/food", "destination": "/ar/industries/food/index.html" },
+    { "source": "/ar/industries/ugc", "destination": "/ar/industries/ugc/index.html" }
   ],
   "headers": [
     {
       "source": "/admin-218405",
       "headers": [
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow"
-        }
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/owner-access",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/app-shell.html",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
     }
   ]

@@ -1,27 +1,15 @@
-// Build-time prerender for the public pages.
+// Build-time prerender for all public bilingual pages (Home, Works, Services, and Industry landing pages).
 //
-// Vite builds a single-page app: every route used to be served the same empty
-// HTML, so Google had nothing to read without running JavaScript. This script
-// runs after `vite build`, opens each public route in headless Chrome against
-// the freshly built files, and writes the rendered HTML back into dist as a
-// real page per route (dist/works/ai/index.html and so on). React still takes
-// over in the browser exactly as before; the markup only makes the server's
-// HTML carry the page text (title, section name, video titles).
+// Vite builds a single-page app; this script runs after `vite build`, opens each
+// public route in headless Chrome against the freshly built files, and writes the
+// rendered HTML back into dist as a real static page per route.
 //
-// VideoObject dates: each video's upload date is stored as createdAt in
-// Firestore (pulled from YouTube), and the works pages read it at render
-// time. Because the pages are built here, a data-only change in Firestore
-// reaches the served HTML on the next build, which Vercel runs on a push
-// to main.
-//
-// Each page is prerendered once per language: the English page at its own path
-// and the Arabic page at the same path under /ar. The two are declared to
-// Google as translations of each other with hreflang, and each one carries its
-// own lang/dir, title and description.
-//
-// If the browser cannot run (build machine problem), the build still succeeds:
-// each route falls back to the plain shell with its own title/description/
-// canonical, which is what the site served before.
+// Each page ships with:
+// - Reciprocal hreflang (en / ar / x-default) + canonical + Open Graph + Twitter cards
+// - Rich JSON-LD @graph: Person, ProfessionalService (+ OfferCatalog), WebSite,
+//   WebPage/CollectionPage, Showreel VideoObject (home), BreadcrumbList (inner pages),
+//   and FAQPage (home & industry pages, synced 1:1 with visible <details> FAQs)
+// - Bilingual xhtml:link sitemap.xml covering all 28 routes + real 404.html
 
 import fs from 'node:fs';
 import http from 'node:http';
@@ -30,46 +18,207 @@ import path from 'node:path';
 const BASE = 'https://mohamedkbany.vercel.app';
 const DIST = 'dist';
 const pages = JSON.parse(fs.readFileSync('src/page-metadata.json', 'utf8'));
+const homeFaq = JSON.parse(fs.readFileSync('src/homeFaq.json', 'utf8'));
+const seoContent = JSON.parse(fs.readFileSync('src/seoContent.json', 'utf8'));
+
+// Extract any verified social URLs added to SOCIAL_LINKS in src/siteConfig.js for Person.sameAs.
+function readSocialSameAs() {
+  try {
+    const src = fs.readFileSync('src/siteConfig.js', 'utf8');
+    const block = src.match(/export const SOCIAL_LINKS\s*=\s*\[([\s\S]*?)\];/);
+    if (!block) return [];
+    const uncommented = block[1].replace(/\/\/.*$/gm, '');
+    return [...uncommented.matchAll(/href:\s*["'](https?:\/\/[^"']+)["']/g)].map((m) => m[1]);
+  } catch {
+    return [];
+  }
+}
+const SAME_AS = readSocialSameAs();
 
 const escape = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
-// Structured data: who the site is about, and what each page is. Written into
-// the served HTML so Google reads it without running JavaScript.
+const CAT_LABELS = {
+  ai: { en: 'AI Video Ads', ar: 'إعلانات الذكاء الاصطناعي' },
+  motion: { en: 'Motion Graphics', ar: 'الموشن جرافيك' },
+  editing: { en: 'Video Editing', ar: 'مونتاج الفيديو' },
+  tv: { en: 'TV & Broadcast', ar: 'التلفزيون والبث' },
+};
+
+function buildBreadcrumbs(page) {
+  const ar = page.lang === 'ar';
+  const homeUrl = ar ? BASE + '/ar' : BASE + '/';
+  const worksUrl = ar ? BASE + '/ar/works' : BASE + '/works';
+  const items = [{ '@type': 'ListItem', position: 1, name: ar ? 'الرئيسية' : 'Home', item: homeUrl }];
+
+  const worksMatch = page.path.match(/^\/(?:ar\/)?works(?:\/([a-z]+))?$/);
+  if (worksMatch) {
+    items.push({ '@type': 'ListItem', position: 2, name: ar ? 'الأعمال' : 'Work', item: worksUrl });
+    if (worksMatch[1] && CAT_LABELS[worksMatch[1]]) {
+      items.push({
+        '@type': 'ListItem',
+        position: 3,
+        name: ar ? CAT_LABELS[worksMatch[1]].ar : CAT_LABELS[worksMatch[1]].en,
+        item: BASE + page.path,
+      });
+    }
+    return { '@type': 'BreadcrumbList', '@id': BASE + page.path + '#breadcrumb', itemListElement: items };
+  }
+
+  const indMatch = page.path.match(/^\/(?:ar\/)?industries\/([a-z]+)$/);
+  if (indMatch && seoContent.industries[indMatch[1]]) {
+    const indCopy = seoContent.industries[indMatch[1]][ar ? 'ar' : 'en'];
+    items.push({ '@type': 'ListItem', position: 2, name: ar ? 'الأعمال' : 'Work', item: worksUrl });
+    items.push({ '@type': 'ListItem', position: 3, name: indCopy.name, item: BASE + page.path });
+    return { '@type': 'BreadcrumbList', '@id': BASE + page.path + '#breadcrumb', itemListElement: items };
+  }
+
+  return null;
+}
+
+function buildFaqSchema(page) {
+  const ar = page.lang === 'ar';
+  let pairs = null;
+
+  if (page.path === '/' || page.path === '/ar') {
+    pairs = homeFaq.map((f) => ({
+      q: ar ? f.qAr : f.qEn,
+      a: ar ? f.aAr : f.aEn,
+    }));
+  } else {
+    const indMatch = page.path.match(/^\/(?:ar\/)?industries\/([a-z]+)$/);
+    if (indMatch && seoContent.industries[indMatch[1]]) {
+      pairs = seoContent.industries[indMatch[1]][ar ? 'ar' : 'en'].faq;
+    }
+  }
+
+  if (!pairs || !pairs.length) return null;
+  return {
+    '@type': 'FAQPage',
+    '@id': BASE + page.path + '#faq',
+    mainEntity: pairs.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.a,
+      },
+    })),
+  };
+}
+
+// Structured data: who the site is about, services, markets served, showreel, breadcrumbs & FAQs.
 function jsonLd(page) {
   const url = BASE + page.path;
   const ar = page.lang === 'ar';
   const person = {
-    "@type": "Person",
-    "@id": BASE + "/#person",
-    name: ar ? "محمد القباني" : "Mohamed Kbany",
-    alternateName: ar ? "Mohamed Kbany" : "محمد القباني",
-    jobTitle: ar ? "مونتير فيديو ومصمم إعلانات بالذكاء الاصطناعي" : "Video Editor & AI Ad Creator",
-    url: ar ? BASE + "/ar" : BASE + "/",
-    image: BASE + "/logo.webp",
-    address: { "@type": "PostalAddress", addressCountry: "EG" },
-    knowsLanguage: ["ar", "en"],
-    knowsAbout: ["Video editing", "Motion graphics", "AI video ads", "TV commercials"]
+    '@type': 'Person',
+    '@id': BASE + '/#person',
+    name: ar ? 'محمد القباني' : 'Mohamed Kbany',
+    alternateName: ar ? 'Mohamed Kbany' : 'محمد القباني',
+    jobTitle: ar ? 'مونتير فيديو ومصمم إعلانات بالذكاء الاصطناعي' : 'Video Editor & AI Ad Creator',
+    url: ar ? BASE + '/ar' : BASE + '/',
+    image: BASE + '/logo.webp',
+    email: 'mailto:melkbany27@gmail.com',
+    telephone: '+201025510624',
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: 'Cairo',
+      addressCountry: 'EG',
+    },
+    knowsLanguage: ['ar', 'en'],
+    knowsAbout: [
+      'Video editing',
+      'Motion graphics',
+      'AI video ads',
+      'AI UGC ads',
+      'Perfume video ads',
+      'Pharmacy motion graphics',
+      'TV commercials',
+    ],
+    ...(SAME_AS.length ? { sameAs: SAME_AS } : {}),
   };
+
+  const service = {
+    '@type': 'ProfessionalService',
+    '@id': BASE + '/#service',
+    name: ar ? 'محمد القباني — إعلانات فيديو وذكاء اصطناعي وموشن جرافيك' : 'Mohamed Kbany — Video Ads, AI Content & Motion Graphics',
+    url: ar ? BASE + '/ar' : BASE + '/',
+    image: BASE + '/portfolio-share-v1.jpg',
+    telephone: '+201025510624',
+    email: 'melkbany27@gmail.com',
+    founder: { '@id': BASE + '/#person' },
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: 'Cairo',
+      addressCountry: 'EG',
+    },
+    areaServed: [
+      { '@type': 'Country', name: 'Egypt' },
+      { '@type': 'Country', name: 'Saudi Arabia' },
+      { '@type': 'Country', name: 'United Arab Emirates' },
+      { '@type': 'Country', name: 'Qatar' },
+    ],
+    availableLanguage: ['Arabic', 'English'],
+    hasOfferCatalog: {
+      '@type': 'OfferCatalog',
+      name: ar ? 'خدمات إنتاج الفيديو والإعلانات' : 'Video & Ad Production Services',
+      itemListElement: [
+        { '@type': 'Offer', itemOffered: { '@type': 'Service', name: ar ? 'إعلانات فيديو بالذكاء الاصطناعي' : 'AI Video Ads', url: BASE + (ar ? '/ar/works/ai' : '/works/ai') } },
+        { '@type': 'Offer', itemOffered: { '@type': 'Service', name: ar ? 'موشن جرافيك وإعلانات منتجات' : 'Motion Graphics & Product Ads', url: BASE + (ar ? '/ar/works/motion' : '/works/motion') } },
+        { '@type': 'Offer', itemOffered: { '@type': 'Service', name: ar ? 'مونتاج فيديو للإعلانات والسوشيال' : 'Video Editing for Ads & Social', url: BASE + (ar ? '/ar/works/editing' : '/works/editing') } },
+        { '@type': 'Offer', itemOffered: { '@type': 'Service', name: ar ? 'مونتاج إعلانات تلفزيونية وبث' : 'TV & Broadcast Commercial Editing', url: BASE + (ar ? '/ar/works/tv' : '/works/tv') } },
+      ],
+    },
+  };
+
   const website = {
-    "@type": "WebSite",
-    "@id": BASE + "/#website",
-    url: BASE + "/",
-    name: "Mohamed Kbany",
-    inLanguage: ["en", "ar"],
-    publisher: { "@id": BASE + "/#person" }
+    '@type': 'WebSite',
+    '@id': BASE + '/#website',
+    url: BASE + '/',
+    name: 'Mohamed Kbany',
+    inLanguage: ['en', 'ar'],
+    publisher: { '@id': BASE + '/#person' },
   };
+
+  const isCollection = page.path.includes('/works') || page.path.includes('/industries');
+  const breadcrumb = buildBreadcrumbs(page);
   const webpage = {
-    "@type": page.path.includes("/works") ? "CollectionPage" : "WebPage",
-    "@id": url + "#webpage",
+    '@type': isCollection ? 'CollectionPage' : 'WebPage',
+    '@id': url + '#webpage',
     url,
     name: page.title,
     description: page.description,
-    inLanguage: ar ? "ar" : "en",
-    isPartOf: { "@id": BASE + "/#website" },
-    about: { "@id": BASE + "/#person" },
-    primaryImageOfPage: BASE + "/portfolio-share-v1.jpg"
+    inLanguage: ar ? 'ar' : 'en',
+    isPartOf: { '@id': BASE + '/#website' },
+    about: { '@id': BASE + '/#person' },
+    primaryImageOfPage: BASE + '/portfolio-share-v1.jpg',
+    ...(breadcrumb ? { breadcrumb: { '@id': breadcrumb['@id'] } } : {}),
   };
-  const json = JSON.stringify({ "@context": "https://schema.org", "@graph": [person, website, webpage] });
+
+  const graph = [person, service, website, webpage];
+
+  if (page.path === '/' || page.path === '/ar') {
+    graph.push({
+      '@type': 'VideoObject',
+      '@id': BASE + '/#showreel-2026',
+      name: ar ? 'ريل أعمال محمد القباني 2026' : 'Mohamed Kbany Showreel 2026',
+      description: ar
+        ? 'أعمال مختارة في إعلانات الذكاء الاصطناعي والموشن جرافيك والمونتاج لبراندات مصر والسعودية والإمارات وقطر.'
+        : 'Selected AI video ads, motion graphics, and commercial editing for brands in Egypt, Saudi Arabia, the UAE, and Qatar.',
+      thumbnailUrl: 'https://res.cloudinary.com/vgnnxs1g/image/upload/f_auto,q_auto,w_960/v1797248868/showreel-2026-poster.jpg',
+      contentUrl: 'https://res.cloudinary.com/vgnnxs1g/video/upload/v1797248857/showreel-2026.mp4',
+      uploadDate: '2026-12-14T11:47:38Z',
+      duration: 'PT64S',
+      inLanguage: ar ? 'ar' : 'en',
+      creator: { '@id': BASE + '/#person' },
+    });
+  }
+
+  if (breadcrumb) graph.push(breadcrumb);
+  const faq = buildFaqSchema(page);
+  if (faq) graph.push(faq);
+
+  const json = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph });
   return `<script type="application/ld+json">${json}</script>`;
 }
 
@@ -124,11 +273,11 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 function startServer() {
   const server = http.createServer((req, res) => {
     let rel = '/';
-    try { rel = decodeURIComponent(new URL(req.url, 'http://local').pathname); } catch (e) {}
+    try { rel = decodeURIComponent(new URL(req.url, 'http://local').pathname); } catch {}
     let file = path.join(DIST, rel);
     try {
       if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
-    } catch (e) { file = path.join(DIST, 'index.html'); }
+    } catch { file = path.join(DIST, 'index.html'); }
     res.setHeader('Content-Type', MIME[path.extname(file).toLowerCase()] || 'application/octet-stream');
     fs.createReadStream(file).on('error', () => res.end()).pipe(res);
   });
@@ -141,9 +290,6 @@ async function renderRoutes() {
   const out = new Map();
   let browser;
   try {
-    // Local runs use a normal Chrome; on the build machine the bundled
-    // Chromium from @sparticuz/chromium carries the system libraries the
-    // build image does not have.
     const args = ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--hide-scrollbars', '--disable-gpu', '--lang=en-US'];
     let executablePath = process.env.PUPPETEER_EXECUTABLE_PATH;
     if (!executablePath) {
@@ -161,11 +307,10 @@ async function renderRoutes() {
         const root = document.getElementById('root');
         return !!root && root.children.length > 0;
       }, { timeout: 45000 });
-      // Wait for the page's own data (videos, brand logos) to be on the page:
-      // the shell renders before Firestore answers.
+      // Wait for the page's own data (videos, brand logos) to be rendered.
       const ready = page.path === '/' || page.path === '/ar'
         ? () => document.querySelectorAll('.logo-row .brand-card').length > 0 && document.querySelectorAll('.vid-strip .vid-thumb').length > 0
-        : () => !!document.querySelector('.gallery .card:not(.skeleton)') && !document.querySelector('.gallery .skeleton');
+        : () => (!!document.querySelector('.gallery .card:not(.skeleton)') || !!document.querySelector('.empty-filter')) && !document.querySelector('.gallery .skeleton');
       await tab.waitForFunction(ready, { timeout: 45000 }).catch(() => {});
       await tab.waitForFunction(() => !document.querySelector('.skeleton'), { timeout: 15000 }).catch(() => {});
       await tab.evaluate(() => new Promise((resolve) => {
@@ -173,7 +318,7 @@ async function renderRoutes() {
         else window.addEventListener('load', resolve, { once: true });
         setTimeout(resolve, 6000);
       }));
-      await new Promise((r) => setTimeout(r, 300));
+      await new Promise((r) => setTimeout(r, 200));
       out.set(page.path, await tab.evaluate(() => '<!doctype html>\n' + document.documentElement.outerHTML));
       await tab.close();
     }
@@ -188,10 +333,14 @@ function outFile(p) {
   return p === '/' ? path.join(DIST, 'index.html') : path.join(DIST, p.slice(1), 'index.html');
 }
 
+function priorityFor(p) {
+  if (p === '/' || p === '/ar') return '1.0';
+  if (p === '/works' || p === '/ar/works') return '0.9';
+  return '0.8';
+}
+
 async function main() {
   const built = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
-  // Every path that is not a prerendered page (the admin app, unknown URLs)
-  // keeps the plain shell, so it behaves exactly as before.
   fs.writeFileSync(path.join(DIST, 'app-shell.html'), built);
 
   let rendered = new Map();
@@ -211,14 +360,28 @@ async function main() {
     console.log(`${page.path} (${page.lang}) -> ${file} (${body ? Math.round(html.length / 1024) + ' KB' : 'no prerender'})`);
   }
 
-  // sitemap.xml for Google Search Console: one entry per public page, both
-  // languages. hreflang pairs live in the page head.
-  const urls = pages.map((p) => `  <url><loc>${BASE}${p.path}</loc><changefreq>weekly</changefreq><priority>${p.path === '/' || p.path === '/ar' ? '1.0' : '0.8'}</priority></url>`).join('\n');
-  fs.writeFileSync(path.join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
-  console.log('dist/sitemap.xml');
+  // Bilingual xhtml:link hreflang sitemap.xml for Google Search Console.
+  const lastmod = new Date().toISOString().slice(0, 10);
+  const urls = pages.map((p) => {
+    const enUrl = BASE + (p.lang === 'en' ? p.path : p.alt);
+    const arUrl = BASE + (p.lang === 'ar' ? p.path : p.alt);
+    return `  <url>
+    <loc>${BASE}${p.path}</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>${priorityFor(p.path)}</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="${enUrl}" />
+    <xhtml:link rel="alternate" hreflang="ar" href="${arUrl}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${enUrl}" />
+  </url>`;
+  }).join('\n');
 
-  // A real 404: Vercel serves this file with HTTP status 404 for any URL that
-  // is not one of the pages above, so Google stops seeing dead links as pages.
+  fs.writeFileSync(
+    path.join(DIST, 'sitemap.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>\n`
+  );
+  console.log(`dist/sitemap.xml (${pages.length} bilingual URLs)`);
+
   fs.writeFileSync(path.join(DIST, '404.html'), `<!doctype html>
 <html lang="en">
 <head>

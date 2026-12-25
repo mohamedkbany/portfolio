@@ -1,0 +1,484 @@
+{
+  "homeFaq": [
+    {
+      "qEn": "How fast do you deliver a video ad?",
+      "aEn": "Most single AI ads, motion graphics, or edited reels are delivered within 3 to 5 business days, including sound design and revision rounds. Monthly brand partners get priority turnaround.",
+      "qAr": "كم مدة تنفيذ وتسليم الفيديو الإعلاني؟",
+      "aAr": "معظم إعلانات الذكاء الاصطناعي والموشن جرافيك والمونتاج يتم تسليمها خلال 3 إلى 5 أيام عمل شاملة هندسة الصوت وجولات التعديل، مع أولوية تنفيذ للباقات الشهرية."
+    },
+    {
+      "qEn": "Do you work with brands in Saudi Arabia, UAE, Qatar, and Egypt?",
+      "aEn": "Yes. Based in Cairo, Egypt, I work remotely with brands and agencies across Saudi Arabia, the UAE, Qatar, and Egypt — supporting Saudi, Gulf, Egyptian Arabic, and English scripts and voiceovers.",
+      "qAr": "هل تعمل مع براندات في السعودية والإمارات وقطر ومصر؟",
+      "aAr": "نعم، أعمل عن بُعد من القاهرة مع براندات ووكالات في السعودية والإمارات وقطر ومصر، مع تنفيذ الإعلانات باللهجة السعودية أو الخليجية أو المصرية أو الإنجليزية."
+    },
+    {
+      "qEn": "Which video sizes and platforms are included?",
+      "aEn": "Videos are exported ready to launch in 9:16 vertical for Instagram Reels, TikTok, Snapchat, and YouTube Shorts, and/or 16:9 horizontal for YouTube, TV broadcast, and digital screens.",
+      "qAr": "ما مقاسات الفيديو والمنصات التي يتم التسليم لها؟",
+      "aAr": "يتم التسليم جاهزاً للنشر بمقاس 9:16 الطولي لإنستجرام ريلز وتيك توك وسناب شات ويوتيوب شورتس، أو 16:9 العرضي ليوتيوب والتلفزيون والشاشات الإعلانية."
+    },
+    {
+      "qEn": "What do you need from me to start an AI or motion video ad?",
+      "aEn": "Just your product photos (or raw clips), key offer or message, and target market. I handle the visual hook, pacing, AI visuals or motion graphics, sound design, and final launch-ready exports.",
+      "qAr": "ما المطلوب مني لبدء إعلان بالذكاء الاصطناعي أو موشن جرافيك؟",
+      "aAr": "يكفي إرسال صور المنتج (أو الفيديوهات الخام إن وجدت) والهدف من الحملة والسوق المستهدف، وأتولى الهوك البصري والمشاهد والموشن جرافيك والصوت حتى التسليم النهائي."
+    }
+  ],
+  "worksIntros": {
+    "all": {
+      "en": "Selected AI video ads, motion graphics, social edits, and TV commercials produced for brands in Egypt, Saudi Arabia, the UAE, and Qatar.",
+      "ar": "مختارات من إعلانات الذكاء الاصطناعي والموشن جرافيك والمونتاج والإعلانات التلفزيونية لبراندات في مصر والسعودية والإمارات وقطر."
+    },
+    "ai": {
+      "en": "AI-generated commercial films and product ads for perfume, pharmacy, beauty, and fashion brands — without costly studio shoots.",
+      "ar": "إعلانات منتجات وأفلام تجارية بالذكاء الاصطناعي لبراندات العطور والصيدليات والتجميل والأزياء بدون تكاليف تصوير معقدة."
+    },
+    "motion": {
+      "en": "Cinematic motion graphics, animated product offers, and brand promos built for high clarity on social media and screens.",
+      "ar": "موشن جرافيك سينمائي وإعلانات عروض متحركة وهوية بصرية قوية للسوشيال ميديا والشاشات الإعلانية."
+    },
+    "editing": {
+      "en": "Fast-paced video editing, sound design, color grading, and captions engineered for retention on Reels, TikTok, and YouTube.",
+      "ar": "مونتاج فيديو احترافي وتصحيح ألوان وهندسة صوت مصمم لرفع الاحتفاظ بالمشاهد على ريلز وتيك توك ويوتيوب."
+    },
+    "tv": {
+      "en": "Broadcast-ready TV commercials and hero brand films crafted for television channels, streaming platforms, and major campaigns.",
+      "ar": "إعلانات تلفزيونية وأفلام براند بجودة البث للتلفزيون والمنصات الرقمية والحملات الموسمية الكبرى."
+    }
+  },
+  "industries": {
+    "perfume": {
+      "en": {
+        "name": "Perfume",
+        "h1": "Perfume & Oud Video Ads (AI & Motion)",
+        "subtitle": "Luxury AI visuals, atmospheric scent storytelling, and high-converting vertical ads crafted for perfume and oud brands in Saudi Arabia, the UAE, Qatar, and Egypt.",
+        "highlights": [
+          "Cinematic bottle renders & luxury AI environments without studio rental",
+          "Built for Snapchat, TikTok, and Instagram Reels in 9:16 & 16:9",
+          "Fast 3–5 day delivery tailored to Gulf & Egyptian fragrance buyers"
+        ],
+        "cta": "Request a Perfume Video Ad",
+        "waMsg": "Hello Mohamed! I saw your Perfume video ads page and would like to create an ad for our fragrance brand.",
+        "faq": [
+          {
+            "q": "Can you create a luxury perfume ad from just bottle photos?",
+            "a": "Yes. Send high-resolution bottle photos and fragrance notes (oud, amber, floral, citrus) — I design cinematic AI scenes, lighting, motion, and sound design around your exact bottle."
+          },
+          {
+            "q": "Are the perfume ads optimized for Snapchat and Instagram in Saudi Arabia and the Gulf?",
+            "a": "Yes. Every perfume ad is paced with a strong 3-second visual hook and exported in crisp 9:16 vertical for Snapchat, Instagram Reels, and TikTok."
+          },
+          {
+            "q": "How long does a perfume video ad take?",
+            "a": "A single hero perfume ad typically takes 3 to 5 days from brief approval to final launch-ready delivery."
+          }
+        ]
+      },
+      "ar": {
+        "name": "العطور",
+        "h1": "إعلانات عطور وعود بالذكاء الاصطناعي والموشن",
+        "subtitle": "مشاهد سينمائية فاخرة بالذكاء الاصطناعي ومونتاج إعلاني مخصص لبراندات العطور والعود في السعودية والإمارات وقطر ومصر.",
+        "highlights": [
+          "إبراز زجاجة العطر في بيئات سينمائية فاخرة بالـ AI بدون تكاليف استوديو",
+          "مقاسات جاهزة لسناب شات وإنستجرام ريلز وتيك توك (9:16 و 16:9)",
+          "تسليم خلال 3 إلى 5 أيام بما يناسب ذوق عميل العطور في الخليج ومصر"
+        ],
+        "cta": "اطلب إعلان لبراند عطورك",
+        "waMsg": "مرحباً محمد! شفت صفحة إعلانات العطور على موقعك وعايز نعمل إعلان لبراند العطور الخاص بنا.",
+        "faq": [
+          {
+            "q": "هل يمكن عمل إعلان عطر احترافي من صور الزجاجة فقط؟",
+            "a": "نعم، يكفي إرسال صور واضحة لزجاجة العطر ومكونات الرائحة (عود، عنبر، زهور، حمضيات) وأقوم ببناء مشاهد AI سينمائية وإضاءة وصوت احترافي حول الزجاجة."
+          },
+          {
+            "q": "هل الإعلانات مناسبة لحملات سناب شات وإنستجرام في السعودية والخليج؟",
+            "a": "بالتأكيد، يتم بناء أول 3 ثواني بهوك بصري قوي وتصدير الفيديو بمقاس 9:16 المناسب تماماً لسناب شات وريلز وتيك توك."
+          },
+          {
+            "q": "ما مدة تنفيذ إعلان العطور؟",
+            "a": "غالباً يتم تنفيذ وتسليم الإعلان الرئيسي خلال 3 إلى 5 أيام عمل شاملة التعديلات وهندسة الصوت."
+          }
+        ]
+      }
+    },
+    "pharmacy": {
+      "en": {
+        "name": "Pharmacy",
+        "h1": "Pharmacy & Healthcare Video Ads",
+        "subtitle": "Clear motion graphics, seasonal offer promos, skincare/baby-care AI ads, and social content for pharmacy chains across Qatar, Saudi Arabia, UAE, and Egypt.",
+        "highlights": [
+          "Proven work for Gulf pharmacy chains including SAMAA Pharmacies & Zahrat Haneen",
+          "Clear offer motion graphics, product explainers, and AI UGC ads",
+          "Monthly retainer options for continuous weekly offers & campaigns"
+        ],
+        "cta": "Request a Pharmacy Video Ad",
+        "waMsg": "Hello Mohamed! I saw your Pharmacy video ads page and would like to discuss videos for our pharmacy brand.",
+        "faq": [
+          {
+            "q": "What types of videos work best for pharmacies?",
+            "a": "Fast seasonal offer motion videos, skincare and baby-care product spotlights, and relatable AI/UGC reels that highlight price, benefit, and call-to-action clearly."
+          },
+          {
+            "q": "Do you offer monthly packages for pharmacy offers?",
+            "a": "Yes. The Monthly Brand Partner plan covers 4 to 8 videos per month with priority turnaround for weekly and seasonal pharmacy promotions."
+          },
+          {
+            "q": "Can you match our pharmacy brand colors and Arabic/English guidelines?",
+            "a": "Yes. All typography, brand colors, logos, and Saudi, Gulf, or Egyptian copy follow your brand identity cleanly."
+          }
+        ]
+      },
+      "ar": {
+        "name": "الصيدليات",
+        "h1": "إعلانات فيديو وموشن جرافيك للصيدليات",
+        "subtitle": "موشن جرافيك واضح للعروض وإعلانات منتجات العناية والبشرة والأطفال بالذكاء الاصطناعي لسلاسل الصيدليات في قطر والسعودية والإمارات ومصر.",
+        "highlights": [
+          "خبرة عملية مع سلاسل صيدليات في الخليج مثل صيدليات سما وزهرة حنين",
+          "فيديوهات عروض موسمية واضحة وموشن جرافيك وإعلانات منتجات بالـ AI",
+          "إمكانية التعاقد الشهري لإنتاج فيديوهات مستمرة للعروض الأسبوعية"
+        ],
+        "cta": "اطلب إعلان لصيدليتك",
+        "waMsg": "مرحباً محمد! شفت صفحة إعلانات الصيدليات على موقعك وعايز نتكلم عن فيديوهات وعروض لصيدليتنا.",
+        "faq": [
+          {
+            "q": "ما أفضل نوع فيديوهات لإعلانات الصيدليات؟",
+            "a": "فيديوهات العروض السريعة بالموشن جرافيك، وفيديوهات إبراز منتجات العناية بالبشرة والأطفال بأسلوب AI أو UGC واضح ومباشر."
+          },
+          {
+            "q": "هل يوجد باقات شهرية لعروض الصيدليات المستمرة؟",
+            "a": "نعم، الباقة الشهرية تشمل من 4 إلى 8 فيديوهات شهرياً بأولوية تنفيذ لتغطية العروض الأسبوعية والموسمية."
+          },
+          {
+            "q": "هل تلتزم بالهوية البصرية والألوان واللهجة الخاصة بالصيدلية؟",
+            "a": "نعم، يتم تصميم كل فيديو بألوان وهوية الصيدلية وباللهجة السعودية أو القطرية أو المصرية أو الإنجليزية حسب السوق."
+          }
+        ]
+      }
+    },
+    "beauty": {
+      "en": {
+        "name": "Beauty",
+        "h1": "Beauty & Skincare Video Ads",
+        "subtitle": "Glow-focused AI commercials, aesthetic motion graphics, and scroll-stopping Reels for skincare, cosmetics, and personal care brands.",
+        "highlights": [
+          "Texture-rich visual storytelling for serums, creams, haircare & cosmetics",
+          "Trend-aware pacing designed for Instagram Reels, TikTok & Snapchat",
+          "Delivered in 9:16 vertical and 16:9 formats within 3–5 days"
+        ],
+        "cta": "Request a Beauty Ad",
+        "waMsg": "Hello Mohamed! I saw your Beauty & Skincare video ads page and want to produce an ad for our brand.",
+        "faq": [
+          {
+            "q": "Can you highlight product textures and ingredients visually?",
+            "a": "Yes. Using AI visual workflows and motion graphics, I showcase product textures, active ingredients, and clean before/after storytelling without heavy production overhead."
+          },
+          {
+            "q": "Which social platforms are beauty ads formatted for?",
+            "a": "Primarily 9:16 vertical for Instagram Reels, TikTok, and Snapchat, with 16:9 versions available for YouTube or retail displays."
+          },
+          {
+            "q": "Do you support both Arabic and English beauty campaigns?",
+            "a": "Yes, including clean Arabic typography, Gulf/Egyptian voiceover direction, and English versions for regional campaigns."
+          }
+        ]
+      },
+      "ar": {
+        "name": "التجميل",
+        "h1": "إعلانات فيديو لبراندات التجميل والعناية بالبشرة",
+        "subtitle": "إعلانات بالذكاء الاصطناعي وموشن جرافيك أنيق وريلز جذابة لمنتجات العناية بالبشرة والشعر ومستحضرات التجميل.",
+        "highlights": [
+          "إبراز قوام المنتج ومكوناته بلمسة بصرية فاخرة بالـ AI والموشن",
+          "إيقاع عصري مخصص لإنستجرام ريلز وتيك توك وسناب شات",
+          "تسليم سريع خلال 3 إلى 5 أيام بمقاسات 9:16 و 16:9"
+        ],
+        "cta": "اطلب إعلان لبراند تجميل",
+        "waMsg": "مرحباً محمد! شفت صفحة إعلانات التجميل على موقعك وعايز نعمل إعلان لمنتجاتنا.",
+        "faq": [
+          {
+            "q": "هل يمكن إبراز قوام ومكونات منتجات العناية بالبشرة بصرياً؟",
+            "a": "نعم، باستخدام الذكاء الاصطناعي والموشن جرافيك نبرز ملمس المنتج وفوائده ومكوناته بشكل جذاب ومقنع بدون تكلفة تصوير ضخمة."
+          },
+          {
+            "q": "ما المنصات الأنسب لإعلانات التجميل التي تنفذها؟",
+            "a": "يتم تصميم الإعلانات أساساً بمقاس 9:16 لإنستجرام ريلز وتيك توك وسناب شات، مع توفر مقاس 16:9 ليوتيوب أو الشاشات."
+          },
+          {
+            "q": "هل تتوفر نسخ عربية وإنجليزية لنفس الإعلان؟",
+            "a": "نعم، يمكن تسليم نسخ بالعربية (خليجي أو مصري) والإنجليزية لخدمة كل أسواق البراند."
+          }
+        ]
+      }
+    },
+    "fashion": {
+      "en": {
+        "name": "Fashion",
+        "h1": "Fashion & Apparel Video Ads",
+        "subtitle": "Dynamic lookbook edits, AI campaign visuals, and high-energy Reels built to showcase collections and drive e-commerce sales.",
+        "highlights": [
+          "Fast rhythmic cuts & sound design that keep fashion shoppers watching",
+          "AI-enhanced campaign concepts & seasonal drop announcements",
+          "Ready for Instagram, TikTok, Snapchat, and online store hero banners"
+        ],
+        "cta": "Request a Fashion Video Ad",
+        "waMsg": "Hello Mohamed! I explored your Fashion video ads page and would like a video for our upcoming collection.",
+        "faq": [
+          {
+            "q": "Can you edit our existing photoshoot clips into high-converting Reels?",
+            "a": "Yes. Send your raw shoot clips or product images and I turn them into dynamic, beat-synced fashion ads with color grading and motion typography."
+          },
+          {
+            "q": "Can you also produce AI fashion visuals for seasonal drops?",
+            "a": "Yes — ideal for teaser campaigns, studio-style backdrops, and launching new collections rapidly."
+          },
+          {
+            "q": "What turnaround time should we expect for a collection launch?",
+            "a": "Single hero launch videos deliver in 3 to 5 days, with batch timelines available for full seasonal drops."
+          }
+        ]
+      },
+      "ar": {
+        "name": "الأزياء",
+        "h1": "إعلانات فيديو ومونتاج لبراندات الأزياء والملابس",
+        "subtitle": "مونتاج حيوي للوك بوك ومشاهد حملات بالذكاء الاصطناعي وريلز سريعة الإيقاع لإطلاق الكولكشن وزيادة مبيعات المتجر.",
+        "highlights": [
+          "مونتاج سريع متناغم مع الموسيقى وتصحيح ألوان يبرز تفاصيل القطع",
+          "أفكار حملات وإطلاقات موسمية بالذكاء الاصطناعي والموشن جرافيك",
+          "جاهز لإنستجرام وتيك توك وسناب شات وإعلانات المتاجر الإلكترونية"
+        ],
+        "cta": "اطلب إعلان لبراند أزياء",
+        "waMsg": "مرحباً محمد! شفت صفحة إعلانات الأزياء على موقعك وعايز نعمل فيديو لإطلاق الكولكشن الجديد.",
+        "faq": [
+          {
+            "q": "هل تقدر تحول لقطات جلسة التصوير الخام لريلز إعلانية جذابة؟",
+            "a": "نعم، أستلم اللقطات الخام أو الصور وأحوّلها لإعلان سريع الإيقاع مع تصحيح ألوان وموسيقى وتايبوجرافي يبرز الكولكشن."
+          },
+          {
+            "q": "هل تنفذ إعلانات أزياء بالذكاء الاصطناعي؟",
+            "a": "نعم، ممتازة لحملات التشويق وإبراز القطع في خلفيات سينمائية متنوعة بسرعة وتكلفة أقل."
+          },
+          {
+            "q": "كم يستغرق تنفيذ فيديو إطلاق الكولكشن؟",
+            "a": "عادةً من 3 إلى 5 أيام عمل للإعلان الرئيسي، ويمكن الاتفاق على جدول سريع لحزمة فيديوهات كاملة."
+          }
+        ]
+      }
+    },
+    "sports": {
+      "en": {
+        "name": "Sports",
+        "h1": "Sports Video Editing & Club Media",
+        "subtitle": "High-impact matchday edits, club promos, athlete highlights, and motion graphics — including experience working with Al Rayyan Club in Qatar.",
+        "highlights": [
+          "Real sports media experience with clubs including Al Rayyan Club (Qatar)",
+          "High-energy pacing, sound effects, motion graphics & matchday reels",
+          "Optimized for club socials, stadium screens, and YouTube"
+        ],
+        "cta": "Request a Sports Edit",
+        "waMsg": "Hello Mohamed! I saw your Sports video editing page and want to discuss a sports project.",
+        "faq": [
+          {
+            "q": "What kind of sports videos do you edit?",
+            "a": "Matchday hype reels, player announcements, behind-the-scenes edits, event recaps, sponsor spots, and sports brand commercials."
+          },
+          {
+            "q": "Can you deliver quick turnarounds for matchdays and events?",
+            "a": "Yes. Fast turnaround workflows can be arranged for ongoing club or tournament coverage."
+          },
+          {
+            "q": "Do you handle sound design and motion graphics overlays?",
+            "a": "Yes — crowd impact SFX, score/name graphics, color grading, and music pacing are all handled in one pipeline."
+          }
+        ]
+      },
+      "ar": {
+        "name": "الرياضة",
+        "h1": "مونتاج فيديوهات رياضية وإعلانات الأندية",
+        "subtitle": "مونتاج حماسي ليوم المباراة وتقديم اللاعبين وملخصات البطولات والموشن جرافيك — بخبرة عملية تشمل نادي الريان القطري.",
+        "highlights": [
+          "خبرة عملية في المحتوى الرياضي والأندية بما يشمل نادي الريان (قطر)",
+          "إيقاع سريع ومؤثرات صوتية وموشن جرافيك وتصحيح ألوان احترافي",
+          "مقاسات جاهزة لحسابات الأندية ويوتيوب وشاشات الملاعب"
+        ],
+        "cta": "اطلب مونتاج رياضي",
+        "waMsg": "مرحباً محمد! شفت صفحة المونتاج الرياضي على موقعك وعايز نتكلم عن مشروع رياضي.",
+        "faq": [
+          {
+            "q": "ما نوع الفيديوهات الرياضية التي تنفذها؟",
+            "a": "فيديوهات حماسية ليوم المباراة، تقديم اللاعبين، تغطية الفعاليات والبطولات، وإعلانات الرعاة والبراندات الرياضية."
+          },
+          {
+            "q": "هل يمكن التسليم السريع لتغطية المباريات والبطولات؟",
+            "a": "نعم، يمكن تنسيق جدول تسليم سريع للمحتوى المستمر مع الأندية أو البطولات."
+          },
+          {
+            "q": "هل المونتاج يشمل المؤثرات الصوتية والموشن جرافيك؟",
+            "a": "نعم، يشمل هندسة الصوت والمؤثرات الحماسية والجرافيك وتصحيح الألوان بشكل كامل."
+          }
+        ]
+      }
+    },
+    "electronics": {
+      "en": {
+        "name": "Electronics",
+        "h1": "Electronics & Tech Product Video Ads",
+        "subtitle": "Sleek feature-focused motion graphics, AI product films, and promo edits for smartphones, gadgets, and electronics retailers.",
+        "highlights": [
+          "Experience creating promotional edits for tech brands including Uni Group & Infinix",
+          "Clean spec callouts, 3D-feel product motion, and sharp sound design",
+          "Ready for paid social ads, e-commerce pages, and in-store displays"
+        ],
+        "cta": "Request a Tech Product Ad",
+        "waMsg": "Hello Mohamed! I saw your Electronics video ads page and want a product video for our tech brand.",
+        "faq": [
+          {
+            "q": "How do you make technical specs engaging in a short ad?",
+            "a": "By pairing visual feature demos with crisp motion callouts and tight pacing so shoppers understand the key benefits in seconds."
+          },
+          {
+            "q": "Can you produce electronics ads from product images and spec sheets?",
+            "a": "Yes. High-res product photos and your top 3 selling points are enough to build a full AI + motion commercial."
+          },
+          {
+            "q": "Do you deliver both social 9:16 and screen/YouTube 16:9 versions?",
+            "a": "Yes, both orientations can be delivered cleanly from the same campaign."
+          }
+        ]
+      },
+      "ar": {
+        "name": "الإلكترونيات",
+        "h1": "إعلانات فيديو وموشن لمنتجات الإلكترونيات والتقنية",
+        "subtitle": "موشن جرافيك أنيق لإبراز المواصفات وأفلام منتجات بالذكاء الاصطناعي ومونتاج إعلاني للهواتف والأجهزة ومتاجر التقنية.",
+        "highlights": [
+          "خبرة مع شركات وعلامات تقنية منها يوني جروب وإنفينكس",
+          "إبراز المواصفات والمميزات بموشن جرافيك نظيف وهندسة صوت دقيقة",
+          "جاهز للإعلانات الممولة والمتاجر الإلكترونية وشاشات العرض"
+        ],
+        "cta": "اطلب إعلان لمنتج تقني",
+        "waMsg": "مرحباً محمد! شفت صفحة إعلانات الإلكترونيات على موقعك وعايز نعمل فيديو إعلاني لمنتجنا.",
+        "faq": [
+          {
+            "q": "كيف تعرض المواصفات التقنية بشكل جذاب بدون ملل؟",
+            "a": "بالتركيز على أهم 3 مميزات يحتاجها المشتري وإبرازها بحركة موشن سلسة ومشاهد واضحة خلال ثوانٍ."
+          },
+          {
+            "q": "هل يكفي إرسال صور الجهاز والمواصفات لتنفيذ الإعلان؟",
+            "a": "نعم، صور واضحة للجهاز مع أهم المميزات تكفي لبناء إعلان متكامل بالـ AI والموشن جرافيك."
+          },
+          {
+            "q": "هل يمكن تسليم مقاس طولي للسوشيال وعرضي لليوتيوب والشاشات؟",
+            "a": "نعم، يمكن تجهيز المقاسين 9:16 و 16:9 لنفس الحملة الإعلانية."
+          }
+        ]
+      }
+    },
+    "food": {
+      "en": {
+        "name": "Food & drinks",
+        "h1": "Food, Beverage & Restaurant Video Ads",
+        "subtitle": "Mouth-watering AI food visuals, rhythmic menu edits, and promotional motion graphics for F&B brands, cafes, and restaurants.",
+        "highlights": [
+          "Appetizing close-up visuals, crisp sound design & kinetic offer callouts",
+          "Built to stop scrolls and drive delivery app & dine-in orders",
+          "Optimized for Instagram Reels, TikTok, and Snapchat across Egypt & the Gulf"
+        ],
+        "cta": "Request a Food & Drinks Ad",
+        "waMsg": "Hello Mohamed! I saw your Food & Drinks video ads page and want to create an ad for our F&B brand.",
+        "faq": [
+          {
+            "q": "Can you create appetizing food and drink ads without a full film crew?",
+            "a": "Yes. AI visual production combined with smart motion and sound design creates rich, appetizing scenes from your product photos or basic clips."
+          },
+          {
+            "q": "Do you also edit restaurant shoot footage into offer reels?",
+            "a": "Yes — color grading, appetizing pacing, crisp food SFX, and clear offer graphics for delivery apps and social ads."
+          },
+          {
+            "q": "How quickly can a seasonal menu promo be delivered?",
+            "a": "Most restaurant and F&B promo videos are delivered within 3 to 5 days."
+          }
+        ]
+      },
+      "ar": {
+        "name": "الأكل والمشروبات",
+        "h1": "إعلانات فيديو للمطاعم والكافيهات والأكل والمشروبات",
+        "subtitle": "مشاهد شهية بالذكاء الاصطناعي ومونتاج سريع للعروض والمنيو وموشن جرافيك للمطاعم والكافيهات ومنتجات الأغذية والمشروبات.",
+        "highlights": [
+          "لقطات قريبة شهية مع مؤثرات صوتية دقيقة وإبراز واضح للعروض",
+          "مصمم لوقف السكرول وزيادة طلبات التوصيل والزيارات",
+          "مقاسات جاهزة لريلز وتيك توك وسناب شات في مصر والخليج"
+        ],
+        "cta": "اطلب إعلان لمطعمك أو منتجك",
+        "waMsg": "مرحباً محمد! شفت صفحة إعلانات الأكل والمشروبات على موقعك وعايز نعمل إعلان لمطعمنا / منتجنا.",
+        "faq": [
+          {
+            "q": "هل يمكن عمل إعلان أكل أو مشروبات احترافي بدون طاقم تصوير كبير؟",
+            "a": "نعم، باستخدام الـ AI والموشن جرافيك وهندسة الصوت نقدر نطلع مشاهد شهية وجذابة من صور المنتج أو لقطات بسيطة."
+          },
+          {
+            "q": "هل تقوم بمونتاج فيديوهات تصوير المطاعم وإضافة العروض والأسعار؟",
+            "a": "بالتأكيد، مع تصحيح ألوان يفتح الشهية ومؤثرات صوتية وتصميم واضح للعروض لتطبيقات التوصيل والسوشيال."
+          },
+          {
+            "q": "كم مدة تجهيز إعلان عرض موسمي أو منيو جديد؟",
+            "a": "عادةً خلال 3 إلى 5 أيام عمل جاهز للإطلاق والنشر."
+          }
+        ]
+      }
+    },
+    "ugc": {
+      "en": {
+        "name": "UGC",
+        "h1": "AI UGC & Performance Video Ads",
+        "subtitle": "Authentic, high-converting AI UGC and creator-style performance ads tailored for Gulf and Egyptian e-commerce brands.",
+        "highlights": [
+          "Natural Arabic & Gulf creator-style hooks built for paid ad performance",
+          "Fast testing of multiple ad angles without waiting on studio logistics",
+          "Proven across pharmacy, baby-care, beauty, and retail product catalogs"
+        ],
+        "cta": "Request AI UGC Ads",
+        "waMsg": "Hello Mohamed! I saw your UGC video ads page and would like to test AI UGC ads for our products.",
+        "faq": [
+          {
+            "q": "Why use AI UGC ads for e-commerce campaigns?",
+            "a": "AI UGC lets brands launch natural, relatable product reviews and problem-solution hooks quickly at a fraction of traditional creator logistics, making A/B ad testing much faster."
+          },
+          {
+            "q": "Can AI UGC ads be produced in Saudi, Gulf, or Egyptian Arabic?",
+            "a": "Yes. Scripts, lip-sync/voice delivery, and on-screen captions are tailored to match your exact target audience."
+          },
+          {
+            "q": "Can we order a batch of UGC ads for multiple products?",
+            "a": "Yes — batch and Monthly Brand Partner packages are ideal for testing 4 to 8+ UGC angles per month."
+          }
+        ]
+      },
+      "ar": {
+        "name": "UGC",
+        "h1": "إعلانات UGC بالذكاء الاصطناعي لزيادة المبيعات",
+        "subtitle": "إعلانات UGC طبيعية ومقنعة بالذكاء الاصطناعي مصممة لرفع نتائج الحملات الممولة لمتاجر وبراندات الخليج ومصر.",
+        "highlights": [
+          "هوك طبيعي مقنع بأسلوب صانعي المحتوى مناسب للحملات الممولة",
+          "اختبار عدة زوايا إعلانية بسرعة وبتكلفة أقل من التصوير التقليدي",
+          "مجرّب في منتجات الصيدليات والعناية بالبشرة والأطفال والتجزئة"
+        ],
+        "cta": "اطلب إعلانات UGC لمتجرك",
+        "waMsg": "مرحباً محمد! شفت صفحة إعلانات UGC على موقعك وعايز نجرب إعلانات UGC بالذكاء الاصطناعي لمنتجاتنا.",
+        "faq": [
+          {
+            "q": "ما ميزة إعلانات الـ UGC بالذكاء الاصطناعي للمتاجر الإلكترونية؟",
+            "a": "بتخليك تطلق فيديوهات بأسلوب تجربة حقيقية ومقنعة بسرعة وبتكلفة أقل، وتختبر أكثر من زاوية إعلانية لرفع العائد على الإعلان."
+          },
+          {
+            "q": "هل يمكن تنفيذ إعلانات UGC باللهجة السعودية أو الخليجية أو المصرية؟",
+            "a": "نعم، يتم ضبط السكربت واللهجة والنصوص على الشاشة لتناسب جمهورك المستهدف بدقة."
+          },
+          {
+            "q": "هل يمكن طلب باقة من عدة فيديوهات UGC لمنتجات مختلفة؟",
+            "a": "نعم، الباقة الشهرية مثالية لتنفيذ 4 إلى 8 فيديوهات UGC شهرياً لاختبار المنتجات والعروض باستمرار."
+          }
+        ]
+      }
+    }
+  }
+}
