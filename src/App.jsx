@@ -101,8 +101,8 @@ function WhatsAppFloat() {
   const ind = (pathname.match(/^\/(?:ar\/)?industries\/([a-z]+)/) || [])[1];
   const namesEn = { ai: "AI video", motion: "motion graphics", editing: "video editing", tv: "TV ad" };
   const namesAr = { ai: "إعلانات الذكاء الاصطناعي", motion: "الموشن جرافيك", editing: "مونتاج الفيديو", tv: "الإعلانات التلفزيونية" };
-  const indEn = { perfume: "perfume", pharmacy: "pharmacy", beauty: "beauty & skincare", fashion: "fashion", sports: "sports", electronics: "electronics", food: "food & drinks", ugc: "AI UGC" };
-  const indAr = { perfume: "العطور", pharmacy: "الصيدليات", beauty: "التجميل", fashion: "الأزياء", sports: "الرياضة", electronics: "الإلكترونيات", food: "الأكل والمشروبات", ugc: "UGC" };
+  const indEn = { perfume: "perfume", pharmacy: "pharmacy", occasions: "Gulf National Days & seasonal", trends: "social media trends", beauty: "beauty & skincare", fashion: "fashion", sports: "sports", electronics: "electronics", food: "food & drinks", ugc: "AI UGC" };
+  const indAr = { perfume: "العطور", pharmacy: "الصيدليات", occasions: "المناسبات والأعياد", trends: "التريندات", beauty: "التجميل", fashion: "الأزياء", sports: "الرياضة", electronics: "الإلكترونيات", food: "الأكل والمشروبات", ugc: "UGC" };
   const href = ind && indEn[ind]
     ? `https://wa.me/201025510624?text=${encodeURIComponent(
         ar
@@ -198,6 +198,8 @@ const AR_PATHS = {
   "/works/tv": "/ar/works/tv",
   "/industries/perfume": "/ar/industries/perfume",
   "/industries/pharmacy": "/ar/industries/pharmacy",
+  "/industries/occasions": "/ar/industries/occasions",
+  "/industries/trends": "/ar/industries/trends",
   "/industries/beauty": "/ar/industries/beauty",
   "/industries/fashion": "/ar/industries/fashion",
   "/industries/sports": "/ar/industries/sports",

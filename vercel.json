@@ -35,6 +35,8 @@
     { "source": "/industries/electronics", "destination": "/industries/electronics/index.html" },
     { "source": "/industries/food", "destination": "/industries/food/index.html" },
     { "source": "/industries/ugc", "destination": "/industries/ugc/index.html" },
+    { "source": "/industries/occasions", "destination": "/industries/occasions/index.html" },
+    { "source": "/industries/trends", "destination": "/industries/trends/index.html" },
     { "source": "/ar", "destination": "/ar/index.html" },
     { "source": "/ar/works", "destination": "/ar/works/index.html" },
     { "source": "/ar/works/ai", "destination": "/ar/works/ai/index.html" },
@@ -48,7 +50,9 @@
     { "source": "/ar/industries/sports", "destination": "/ar/industries/sports/index.html" },
     { "source": "/ar/industries/electronics", "destination": "/ar/industries/electronics/index.html" },
     { "source": "/ar/industries/food", "destination": "/ar/industries/food/index.html" },
-    { "source": "/ar/industries/ugc", "destination": "/ar/industries/ugc/index.html" }
+    { "source": "/ar/industries/ugc", "destination": "/ar/industries/ugc/index.html" },
+    { "source": "/ar/industries/occasions", "destination": "/ar/industries/occasions/index.html" },
+    { "source": "/ar/industries/trends", "destination": "/ar/industries/trends/index.html" }
   ],
   "headers": [
     {

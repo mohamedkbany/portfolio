@@ -397,6 +397,15 @@ export default function Home({ ar: arPage = false }) {
     setOrderMsg("");
   }
 
+  function pinSectorTop(index) {
+    if (index <= 0) return;
+    const arr = [...sectorItems];
+    const [picked] = arr.splice(index, 1);
+    arr.unshift(picked);
+    setDraftOrder(arr);
+    setOrderMsg("");
+  }
+
   async function saveSectorOrder() {
     if (!ownerMode || savingOrder) return;
     setSavingOrder(true);
@@ -762,6 +771,14 @@ export default function Home({ ar: arPage = false }) {
             )}
 
             <div className="brand-videos">
+              {sectorItems.length === 0 && (
+                <p className="modal-empty">
+                  {t(
+                    "New work for this section is being added — message me on WhatsApp to see the latest samples.",
+                    "جارٍ إضافة أحدث أعمال هذا القسم — راسلني على واتساب لمشاهدة أحدث النماذج."
+                  )}
+                </p>
+              )}
               {sectorItems.map((v, index) => (
                 <div key={v.id}>
                   <button
@@ -777,6 +794,15 @@ export default function Home({ ar: arPage = false }) {
                   {canEditSector && (
                     <div className="order-buttons">
                       <span>{index + 1}</span>
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={index === 0 || savingOrder}
+                        onClick={() => pinSectorTop(index)}
+                        aria-label={t("Move to top", "انقل للأول")}
+                      >
+                        Top
+                      </button>
                       <button
                         type="button"
                         className="btn"

@@ -10,7 +10,8 @@ import {
 import { thumb, ytId, thumbFallback } from "../youtube";
 import { setTrackingOptOut, setOwnVisitsEnabled } from "../analytics";
 import { setOwnerToolsEnabled } from "../ownerTools";
-import { INDUSTRIES, ORDER_DOC_ID, industryOrder, sectorList } from "../sectors";
+import { INDUSTRIES, ORDER_DOC_ID, SUGGESTED_OCCASION_RE, industryOrder, sectorList } from "../sectors";
+import { invalidateVideosCache } from "../dataCache";
 
 
 function getAudioCtx() {
@@ -648,37 +649,78 @@ function LogosManager({ logos, reload, setMsg, msg }) {
   );
 }
 
+const isDirectVideoUrl = (u) => /^https?:\/\/.+\.(mp4|webm|mov)(\?.*)?$/i.test(String(u || "").trim());
+
 function VideoManager({ videos, reload, setMsg, msg }) {
   const [cat, setCat] = useState("ai");
   const [fmt, setFmt] = useState("all");
-  const [form, setForm] = useState({ url: "", title: "", type: "short", category: "ai" });
+  const [form, setForm] = useState({ url: "", title: "", type: "short", category: "ai", sectors: [] });
+  const [tagEditId, setTagEditId] = useState(null);
+  const [savingTag, setSavingTag] = useState(false);
 
   const shown = videos
-    .filter((v) => v.category === cat && (fmt === "all" || v.type === fmt))
+    .filter((v) => !v.id.startsWith("_") && !v.deleted && v.category === cat && (fmt === "all" || v.type === fmt))
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+  function toggleFormSector(key) {
+    setForm((f) => ({
+      ...f,
+      sectors: f.sectors.includes(key) ? f.sectors.filter((k) => k !== key) : [...f.sectors, key],
+    }));
+  }
 
   async function addVideo(e) {
     e.preventDefault();
-    if (!ytId(form.url)) { setMsg("Invalid YouTube URL"); return; }
+    const url = form.url.trim();
+    if (!ytId(url) && !isDirectVideoUrl(url)) {
+      setMsg("Enter a valid YouTube URL or direct .mp4 video link.");
+      return;
+    }
     const catDocs = videos.filter((v) => v.category === form.category);
     const minOrder = catDocs.length ? Math.min(...catDocs.map((v) => v.order ?? 0)) : 0;
     await addDoc(collection(db, "videos"), {
-      url: form.url, title: form.title, type: form.type, category: form.category,
-      order: minOrder - 1, views: 0, createdAt: serverTimestamp(),
+      url,
+      title: form.title.trim(),
+      type: form.type,
+      category: form.category,
+      ...(form.sectors.length ? { sectors: form.sectors } : {}),
+      order: minOrder - 1,
+      views: 0,
+      createdAt: serverTimestamp(),
     });
-    setForm({ url: "", title: "", type: "short", category: form.category });
-    setMsg("Added.");
+    invalidateVideosCache();
+    setForm({ url: "", title: "", type: "short", category: form.category, sectors: [] });
+    setMsg("Added to library.");
     reload();
   }
 
   async function saveTitle(v) {
     await updateDoc(doc(db, "videos", v.id), { title: v.title ?? "" });
+    invalidateVideosCache();
     setMsg("Saved.");
+  }
+
+  async function toggleVideoSector(v, key) {
+    if (savingTag) return;
+    setSavingTag(true);
+    try {
+      const cur = Array.isArray(v.sectors) ? v.sectors : [];
+      const next = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key];
+      await updateDoc(doc(db, "videos", v.id), { sectors: next });
+      invalidateVideosCache();
+      reload({ ...v, sectors: next });
+      setMsg("Industries updated.");
+    } catch (e) {
+      setMsg("Could not update industries: " + (e.message || "unknown error"));
+    } finally {
+      setSavingTag(false);
+    }
   }
 
   async function remove(v) {
     if (!window.confirm(`Delete "${v.title || v.url}"?`)) return;
     await deleteDoc(doc(db, "videos", v.id));
+    invalidateVideosCache();
     reload();
   }
 
@@ -689,14 +731,18 @@ function VideoManager({ videos, reload, setMsg, msg }) {
     const ao = a.order ?? 0, bo = b.order ?? 0;
     await updateDoc(doc(db, "videos", a.id), { order: bo });
     await updateDoc(doc(db, "videos", b.id), { order: ao });
+    invalidateVideosCache();
     reload();
   }
 
   return (
     <div>
-      <div className="view-head"><h3>Video Manager</h3><span className="muted">Total: {videos.length} · On home strip: {videos.filter((v) => v.category === "home").length}</span></div>
+      <div className="view-head">
+        <h3>Video Manager</h3>
+        <span className="muted">Total: {videos.filter((v) => !v.id.startsWith("_") && !v.deleted).length} · On home strip: {videos.filter((v) => v.category === "home" && !v.deleted).length}</span>
+      </div>
       <form className="add-form" onSubmit={addVideo}>
-        <input placeholder="YouTube URL" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} required />
+        <input placeholder="YouTube URL or .mp4 link" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} required />
         <input placeholder="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
         <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
           <option value="short">Short</option>
@@ -706,13 +752,26 @@ function VideoManager({ videos, reload, setMsg, msg }) {
           {CATS.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <button className="btn primary" type="submit">Add to Library</button>
+        <div className="admin-sector-picker">
+          <span className="muted">Industries (المجالات):</span>
+          {INDUSTRIES.map((ind) => (
+            <button
+              key={ind.key}
+              type="button"
+              className={form.sectors.includes(ind.key) ? "sector-chip active" : "sector-chip"}
+              onClick={() => toggleFormSector(ind.key)}
+            >
+              {ind.en} · {ind.ar}
+            </button>
+          ))}
+        </div>
       </form>
       {msg && <p className="msg">{msg}</p>}
 
       <div className="cat-tabs">
         {CATS.map((c) => (
           <button key={c} className={c === cat ? "tab active" : "tab"} onClick={() => setCat(c)}>
-            {c} ({videos.filter((v) => v.category === c).length})
+            {c} ({videos.filter((v) => !v.id.startsWith("_") && !v.deleted && v.category === c).length})
           </button>
         ))}
         <select value={fmt} onChange={(e) => setFmt(e.target.value)}>
@@ -723,17 +782,40 @@ function VideoManager({ videos, reload, setMsg, msg }) {
       </div>
 
       <div className="admin-list">
-        {shown.map((v, i) => (
-          <div key={v.id} className="admin-row">
-            {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt="" />}
-            <input value={v.title ?? ""} onChange={(e) => reload({ ...v, title: e.target.value })} />
-            <span className="muted">👁 {v.views || 0}</span>
-            <button className="btn" onClick={() => saveTitle(v)}>Save</button>
-            <button className="btn" onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
-            <button className="btn" onClick={() => move(i, 1)} disabled={i === shown.length - 1}>↓</button>
-            <button className="btn danger" onClick={() => remove(v)}>Delete</button>
-          </div>
-        ))}
+        {shown.map((v, i) => {
+          const vSectors = Array.isArray(v.sectors) ? v.sectors : [];
+          return (
+            <div key={v.id} className="admin-row-wrap">
+              <div className="admin-row">
+                {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt="" />}
+                <input value={v.title ?? ""} onChange={(e) => reload({ ...v, title: e.target.value })} />
+                <span className="muted">👁 {v.views || 0}</span>
+                <button className="btn" type="button" onClick={() => setTagEditId(tagEditId === v.id ? null : v.id)}>
+                  Tags ({vSectors.length})
+                </button>
+                <button className="btn" onClick={() => saveTitle(v)}>Save</button>
+                <button className="btn" onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
+                <button className="btn" onClick={() => move(i, 1)} disabled={i === shown.length - 1}>↓</button>
+                <button className="btn danger" onClick={() => remove(v)}>Delete</button>
+              </div>
+              {tagEditId === v.id && (
+                <div className="admin-sector-picker">
+                  {INDUSTRIES.map((ind) => (
+                    <button
+                      key={ind.key}
+                      type="button"
+                      disabled={savingTag}
+                      className={vSectors.includes(ind.key) ? "sector-chip active" : "sector-chip"}
+                      onClick={() => toggleVideoSector(v, ind.key)}
+                    >
+                      {vSectors.includes(ind.key) ? "✓ " : "+ "}{ind.en} · {ind.ar}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -870,13 +952,24 @@ function moveIn(list, index, dir) {
   return next;
 }
 
+function moveTop(list, index) {
+  if (index <= 0 || index >= list.length) return list;
+  const next = [...list];
+  const [picked] = next.splice(index, 1);
+  next.unshift(picked);
+  return next;
+}
+
 function OrderManager({ videos, reload, setMsg, msg }) {
-  const [tab, setTab] = useState("sections");
+  const [tab, setTab] = useState("industries");
   const [sect, setSect] = useState("home");
   const [drafts, setDrafts] = useState({});
   const [sectorKey, setSectorKey] = useState(INDUSTRIES[0].key);
   const [sectorDraft, setSectorDraft] = useState(null);
   const [indDraft, setIndDraft] = useState(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerQ, setPickerQ] = useState("");
+  const [untaggedOnly, setUntaggedOnly] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const orderDoc = videos.find((v) => v.id === ORDER_DOC_ID) || {};
@@ -891,7 +984,21 @@ function OrderManager({ videos, reload, setMsg, msg }) {
   const industries = indDraft || industryOrder(orderDoc.industries);
   const sectorDirty = !!sectorDraft;
   const indDirty = !!indDraft;
-  const sectorName = (k) => (INDUSTRIES.find((x) => x.key === k) || { en: k }).en;
+  const sectorObj = (k) => INDUSTRIES.find((x) => x.key === k) || { key: k, en: k, ar: k };
+  const sectorName = (k) => { const o = sectorObj(k); return o.en === o.ar ? o.en : `${o.en} · ${o.ar}`; };
+
+  const activeLibrary = videos.filter((v) => !v.id.startsWith("_") && !v.deleted && v.category !== "home");
+  const currentIds = new Set(sectorItems.map((v) => v.id));
+  const addCandidates = activeLibrary.filter((v) => {
+    if (currentIds.has(v.id)) return false;
+    if (untaggedOnly && Array.isArray(v.sectors) && v.sectors.length > 0) return false;
+    if (!pickerQ.trim()) return true;
+    const q = pickerQ.trim().toLowerCase();
+    return (v.title || "").toLowerCase().includes(q) || (v.category || "").toLowerCase().includes(q);
+  });
+  const suggestedOccasions = sectorKey === "occasions"
+    ? activeLibrary.filter((v) => !currentIds.has(v.id) && SUGGESTED_OCCASION_RE.test(v.title || ""))
+    : [];
 
   function setList(next) { setDrafts((d) => ({ ...d, [def.key]: next })); setMsg(""); }
   function discardSection() { setDrafts((d) => { const n = { ...d }; delete n[def.key]; return n; }); setMsg(""); }
@@ -900,8 +1007,6 @@ function OrderManager({ videos, reload, setMsg, msg }) {
     if (busy) return;
     setBusy(true); setMsg("");
     try {
-      // Reuse the order numbers this list already holds, so the other format in
-      // the same category (AI short next to AI long) keeps its own positions.
       const values = list.map(orderNum).sort((a, b) => a - b);
       const distinct = new Set(values).size === values.length;
       const targets = distinct ? values : values.map((_, i) => (values[0] || 0) + i);
@@ -910,6 +1015,7 @@ function OrderManager({ videos, reload, setMsg, msg }) {
       const batch = writeBatch(db);
       ops.forEach(({ v, order }) => batch.update(doc(db, "videos", v.id), { order }));
       await batch.commit();
+      invalidateVideosCache();
       setDrafts({});
       setMsg("Saved. Visitors see this order now.");
       reload();
@@ -923,10 +1029,69 @@ function OrderManager({ videos, reload, setMsg, msg }) {
     try {
       const next = { ...sectors, [sectorKey]: sectorItems.map((v) => v.id) };
       await setDoc(doc(db, "videos", ORDER_DOC_ID), { category: "_order", sectors: next }, { merge: true });
+      invalidateVideosCache();
       setSectorDraft(null);
       setMsg("Saved. " + sectorName(sectorKey) + " shows this order to visitors now.");
       reload();
     } catch (e) { setMsg("Could not save: " + (e.message || "unknown error")); }
+    setBusy(false);
+  }
+
+  async function addVideoToSector(v) {
+    if (busy) return;
+    setBusy(true); setMsg("");
+    try {
+      const cur = Array.isArray(v.sectors) ? v.sectors : [];
+      const nextSectors = cur.includes(sectorKey) ? cur : [...cur, sectorKey];
+      const nextIds = [v.id, ...sectorItems.map((x) => x.id).filter((id) => id !== v.id)];
+      const batch = writeBatch(db);
+      batch.update(doc(db, "videos", v.id), { sectors: nextSectors });
+      batch.set(doc(db, "videos", ORDER_DOC_ID), { category: "_order", sectors: { ...sectors, [sectorKey]: nextIds } }, { merge: true });
+      await batch.commit();
+      invalidateVideosCache();
+      setSectorDraft(null);
+      setMsg(`Added "${v.title || v.id}" to top of ${sectorName(sectorKey)}.`);
+      reload();
+    } catch (e) { setMsg("Could not add: " + (e.message || "unknown error")); }
+    setBusy(false);
+  }
+
+  async function removeVideoFromSector(v) {
+    if (busy || String(v.id).startsWith("sector-")) return;
+    setBusy(true); setMsg("");
+    try {
+      const cur = Array.isArray(v.sectors) ? v.sectors : [];
+      const nextSectors = cur.filter((k) => k !== sectorKey);
+      const nextIds = sectorItems.map((x) => x.id).filter((id) => id !== v.id);
+      const batch = writeBatch(db);
+      batch.update(doc(db, "videos", v.id), { sectors: nextSectors });
+      batch.set(doc(db, "videos", ORDER_DOC_ID), { category: "_order", sectors: { ...sectors, [sectorKey]: nextIds } }, { merge: true });
+      await batch.commit();
+      invalidateVideosCache();
+      setSectorDraft(null);
+      setMsg(`Removed "${v.title || v.id}" from ${sectorName(sectorKey)} (video stays in library).`);
+      reload();
+    } catch (e) { setMsg("Could not remove: " + (e.message || "unknown error")); }
+    setBusy(false);
+  }
+
+  async function autoAddOccasions() {
+    if (busy || !suggestedOccasions.length) return;
+    setBusy(true); setMsg("");
+    try {
+      const batch = writeBatch(db);
+      suggestedOccasions.forEach((v) => {
+        const cur = Array.isArray(v.sectors) ? v.sectors : [];
+        if (!cur.includes("occasions")) {
+          batch.update(doc(db, "videos", v.id), { sectors: [...cur, "occasions"] });
+        }
+      });
+      await batch.commit();
+      invalidateVideosCache();
+      setSectorDraft(null);
+      setMsg(`Added ${suggestedOccasions.length} Gulf National Day / Ramadan / Eid videos to Holidays & Events.`);
+      reload();
+    } catch (e) { setMsg("Could not auto-add: " + (e.message || "unknown error")); }
     setBusy(false);
   }
 
@@ -935,6 +1100,7 @@ function OrderManager({ videos, reload, setMsg, msg }) {
     setBusy(true); setMsg("");
     try {
       await setDoc(doc(db, "videos", ORDER_DOC_ID), { category: "_order", industries }, { merge: true });
+      invalidateVideosCache();
       setIndDraft(null);
       setMsg("Saved. The industry buttons show this order to visitors now.");
       reload();
@@ -944,11 +1110,11 @@ function OrderManager({ videos, reload, setMsg, msg }) {
 
   return (
     <div>
-      <div className="view-head"><h3><span className="head-icon"><Icn d={ICONS.order} /></span>Order</h3><span className="muted">Arrows move a card · Save makes it live</span></div>
-      <p className="muted">Every list that shows videos, in the order visitors get it. Home keeps its fixed first card and still shuffles the rest for visitors.</p>
+      <div className="view-head"><h3><span className="head-icon"><Icn d={ICONS.order} /></span>Order &amp; Industries</h3><span className="muted">Use Top / ↑ / ↓ · Save makes it live</span></div>
+      <p className="muted">Arrange industry buttons, pin your strongest work to #1, or add/remove videos inside any industry.</p>
       <div className="cat-tabs">
-        <button className={tab === "sections" ? "tab active" : "tab"} onClick={() => { setTab("sections"); setMsg(""); }}>Sections</button>
         <button className={tab === "industries" ? "tab active" : "tab"} onClick={() => { setTab("industries"); setMsg(""); }}>Industries</button>
+        <button className={tab === "sections" ? "tab active" : "tab"} onClick={() => { setTab("sections"); setMsg(""); }}>Sections</button>
       </div>
 
       {tab === "sections" && (
@@ -972,6 +1138,7 @@ function OrderManager({ videos, reload, setMsg, msg }) {
               <span className="order-num">{i + 1}</span>
               <span className="order-title">{v.title || ytId(v.url) || v.id}</span>
               <span className="order-tools">
+                <button className="btn" onClick={() => setList(moveTop(list, i))} disabled={i === 0} aria-label="Move to top">Top</button>
                 <button className="btn" onClick={() => setList(moveIn(list, i, -1))} disabled={i === 0} aria-label="Move up">↑</button>
                 <button className="btn" onClick={() => setList(moveIn(list, i, 1))} disabled={i === list.length - 1} aria-label="Move down">↓</button>
               </span>
@@ -997,7 +1164,7 @@ function OrderManager({ videos, reload, setMsg, msg }) {
                 <span className="order-tools">
                   <button className="btn" onClick={() => { setIndDraft(moveIn(industries, i, -1)); setMsg(""); }} disabled={i === 0} aria-label="Move up">↑</button>
                   <button className="btn" onClick={() => { setIndDraft(moveIn(industries, i, 1)); setMsg(""); }} disabled={i === industries.length - 1} aria-label="Move down">↓</button>
-                  <button className="btn" onClick={() => { setSectorKey(k); setSectorDraft(null); setMsg(""); }}>Videos</button>
+                  <button className="btn" onClick={() => { setSectorKey(k); setSectorDraft(null); setPickerOpen(false); setMsg(""); }}>Manage Videos</button>
                 </span>
               </div>
             ))}
@@ -1008,24 +1175,74 @@ function OrderManager({ videos, reload, setMsg, msg }) {
           </div>
 
           <div className="panel">
-            <h4>Videos inside “{sectorName(sectorKey)}”</h4>
-            <p className="muted">The list a visitor sees after tapping that industry button.</p>
+            <h4>Videos inside “{sectorName(sectorKey)}” ({sectorItems.length})</h4>
+            <p className="muted">Pin your best work to #1 with “Top”, remove misplaced videos with “✕”, or add existing library videos below.</p>
             <div className="cat-tabs">
               {industries.map((k) => (
-                <button key={k} className={k === sectorKey ? "tab active" : "tab"} onClick={() => { setSectorKey(k); setSectorDraft(null); setMsg(""); }}>{sectorName(k)}</button>
+                <button key={k} className={k === sectorKey ? "tab active" : "tab"} onClick={() => { setSectorKey(k); setSectorDraft(null); setPickerOpen(false); setMsg(""); }}>{sectorName(k)}</button>
               ))}
             </div>
+
+            <div className="order-actions" style={{ marginBottom: 12 }}>
+              <button type="button" className="btn primary" onClick={() => setPickerOpen((o) => !o)}>
+                {pickerOpen ? "Hide video picker" : `+ Add existing video to ${sectorObj(sectorKey).en}`}
+              </button>
+              {suggestedOccasions.length > 0 && (
+                <button type="button" className="btn" disabled={busy} onClick={autoAddOccasions}>
+                  ✨ Auto-add {suggestedOccasions.length} National Day / Ramadan / Eid videos
+                </button>
+              )}
+              {msg && <span className="muted">{msg}</span>}
+            </div>
+
+            {pickerOpen && (
+              <div className="admin-add-picker">
+                <div className="add-form" style={{ marginBottom: 10 }}>
+                  <input
+                    placeholder="Search library by title (e.g. Rounaq, Founding, Ramadan, Eid...)"
+                    value={pickerQ}
+                    onChange={(e) => setPickerQ(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className={untaggedOnly ? "sector-chip active" : "sector-chip"}
+                    onClick={() => setUntaggedOnly((u) => !u)}
+                  >
+                    {untaggedOnly ? "✓ Untagged only" : "Show untagged only"}
+                  </button>
+                </div>
+                <div className="admin-picker-list">
+                  {addCandidates.slice(0, 30).map((v) => (
+                    <div key={v.id} className="order-row">
+                      {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt="" />}
+                      <span className="order-title">
+                        {v.title || ytId(v.url) || v.id}
+                        <span className="muted"> · {v.category}</span>
+                      </span>
+                      <button type="button" className="btn primary" disabled={busy} onClick={() => addVideoToSector(v)}>+ Add</button>
+                    </div>
+                  ))}
+                  {addCandidates.length === 0 && <p className="muted">No matching videos found.</p>}
+                </div>
+              </div>
+            )}
+
             {sectorItems.map((v, i) => (
               <div key={v.id} className="order-row">
                 {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt="" />}
                 <span className="order-num">{i + 1}</span>
                 <span className="order-title">{v.title || ytId(v.url) || v.id}</span>
                 <span className="order-tools">
+                  <button className="btn" onClick={() => { setSectorDraft(moveTop(sectorItems, i)); setMsg(""); }} disabled={i === 0} aria-label="Move to top">Top</button>
                   <button className="btn" onClick={() => { setSectorDraft(moveIn(sectorItems, i, -1)); setMsg(""); }} disabled={i === 0} aria-label="Move up">↑</button>
                   <button className="btn" onClick={() => { setSectorDraft(moveIn(sectorItems, i, 1)); setMsg(""); }} disabled={i === sectorItems.length - 1} aria-label="Move down">↓</button>
+                  {!String(v.id).startsWith("sector-") && (
+                    <button className="btn danger" disabled={busy} onClick={() => removeVideoFromSector(v)} aria-label="Remove from this industry" title="Remove from this industry only">✕</button>
+                  )}
                 </span>
               </div>
             ))}
+            {sectorItems.length === 0 && <p className="muted">No videos in this industry yet — click “+ Add existing video” above or add a new video in Video Manager.</p>}
             <div className="order-actions">
               <button className="btn primary" onClick={saveSector} disabled={busy || !sectorDirty}>{busy ? "Saving…" : "Save industry order"}</button>
               <button className="btn" onClick={() => { setSectorDraft(null); setMsg(""); }} disabled={!sectorDirty}>Discard changes</button>

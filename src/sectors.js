@@ -1,5 +1,5 @@
-// Industry (sector) definitions and the ordering rules shared by the home page
-// and the admin panel, so both read the same saved order.
+// Industry (sector) definitions and the ordering rules shared by the home page,
+// industry landing pages, and the admin panel, so all read the same saved order.
 //
 // The order the owner sets lives in one document in the videos collection,
 // "videos/_order". Documents whose id starts with "_" are never treated as
@@ -10,21 +10,27 @@
 //     sectors: { pharmacy: ["id", "id", ...], ... } }      // the videos inside one industry
 //
 // Anything missing from a saved list keeps its automatic position, so a list
-// that was never saved looks exactly as it did before.
+// that was never saved looks cleanly sorted.
 
 export const ORDER_DOC_ID = "_order";
 
-// The industry buttons, in the order used when nothing has been saved yet.
+// Strongest commercial order for Egypt & Gulf brands (10 industries = 5 balanced 2-col rows).
 export const INDUSTRIES = [
   { key: "perfume", en: "Perfume", ar: "العطور" },
   { key: "pharmacy", en: "Pharmacy", ar: "الصيدليات" },
-  { key: "beauty", en: "Beauty", ar: "التجميل" },
+  { key: "occasions", en: "Holidays & Events", ar: "المناسبات والأعياد" },
+  { key: "trends", en: "Trends", ar: "تريند" },
   { key: "fashion", en: "Fashion", ar: "الأزياء" },
-  { key: "sports", en: "Sports", ar: "الرياضة" },
-  { key: "electronics", en: "Electronics", ar: "الإلكترونيات" },
-  { key: "food", en: "Food & drinks", ar: "الأكل والمشروبات" },
+  { key: "beauty", en: "Beauty", ar: "التجميل" },
   { key: "ugc", en: "UGC", ar: "UGC" },
+  { key: "food", en: "Food & drinks", ar: "الأكل والمشروبات" },
+  { key: "electronics", en: "Electronics", ar: "الإلكترونيات" },
+  { key: "sports", en: "Sports", ar: "الرياضة" },
 ];
+
+// Pattern used in Admin to suggest existing Gulf National Day / Eid / Ramadan / Seasonal videos for "occasions".
+export const SUGGESTED_OCCASION_RE =
+  /eid|ramadan|national|founding|sports day|white friday|holiday|عيد|رمضان|وطني|تأسيس|الاتحاد|مناسبة|الجمعة/i;
 
 // UGC videos that live on Cloudinary rather than in Firestore. They belong to
 // the UGC industry and can be ordered with the rest of it.
@@ -40,8 +46,24 @@ export function rankOf(v, key) {
   return Number.isFinite(n) ? n : 999;
 }
 
+function createdMs(v) {
+  const c = v && v.createdAt;
+  if (c == null) return 0;
+  if (typeof c === "number") return c < 1e12 ? c * 1000 : c;
+  if (typeof c === "string") {
+    const t = Date.parse(c);
+    return Number.isNaN(t) ? 0 : t;
+  }
+  if (typeof c === "object" && c.seconds != null) return c.seconds * 1000;
+  return 0;
+}
+
 // Every video that belongs to one industry, in the order a visitor sees:
-// the saved order first, then the automatic rank, then the most watched.
+// 1) Owner's saved order in videos/_order,
+// 2) Explicit sectorRank,
+// 3) Most watched,
+// 4) Newest uploads first (so newly added work surfaces near the top instead of random doc IDs),
+// 5) Category order fallback.
 export function sectorList(all, key, savedOrder) {
   const pool = [...(all || []), ...SECTOR_EXTRAS];
   const items = pool.filter((v) => Array.isArray(v.sectors) && v.sectors.includes(key));
@@ -52,7 +74,11 @@ export function sectorList(all, key, savedOrder) {
     if (pa !== pb) return pa < pb ? -1 : 1;
     const ra = rankOf(a, key), rb = rankOf(b, key);
     if (ra !== rb) return ra - rb;
-    return (b.views || 0) - (a.views || 0);
+    const dv = (b.views || 0) - (a.views || 0);
+    if (dv !== 0) return dv;
+    const dt = createdMs(b) - createdMs(a);
+    if (dt !== 0) return dt;
+    return (a.order ?? 9999) - (b.order ?? 9999);
   });
 }
 
