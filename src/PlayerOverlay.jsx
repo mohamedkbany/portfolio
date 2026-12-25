@@ -291,11 +291,6 @@ export default function PlayerOverlay({
         <div className="lightbox-head">
           <div className="lightbox-title-wrap">
             {video.title ? <p className="lightbox-title">{video.title}</p> : <span className="lightbox-title" />}
-            {canStep && (
-              <span className="player-counter" aria-label={ar ? "رقم الفيديو" : "Video position"}>
-                {currentIdx + 1} / {list.length}
-              </span>
-            )}
           </div>
           <div className="player-actions">
             <button
