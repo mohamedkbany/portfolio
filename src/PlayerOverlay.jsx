@@ -79,9 +79,14 @@ export default function PlayerOverlay({
     }
   }
 
-  // Hide the floating WhatsApp button while the player is open so it never covers controls.
+  // Hide the floating WhatsApp button and silence any background videos while the player is open.
   useEffect(() => {
     document.body.classList.add("player-open");
+    document.querySelectorAll("video").forEach((v) => {
+      if (!v.closest(".player-shell")) {
+        try { v.pause(); v.muted = true; } catch {}
+      }
+    });
     return () => document.body.classList.remove("player-open");
   }, []);
 
