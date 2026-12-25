@@ -93,16 +93,14 @@ const GATE_SERVICES = SERVICE_ITEMS.filter((s) => s.cat !== "tv");
 const SHOWREEL_SRC = "https://res.cloudinary.com/vgnnxs1g/video/upload/v1797248857/showreel-2026.mp4";
 const SHOWREEL_POSTER = "https://res.cloudinary.com/vgnnxs1g/image/upload/v1797248868/showreel-2026-poster.jpg";
 
-// The showreel sits next to the industry panel: autoplays muted and inline, loops smoothly,
-// with one sound button that unmutes and mutes again. The file is only requested once
-// the box is close to the viewport, and it pauses off-screen or whenever any video/modal opens.
-function ShowreelBox({ ar, paused = false }) {
+// The showreel autoplays immediately and unlocks sound on the very first tap, click,
+// keydown, wheel, or scroll. It keeps playing smoothly while the visitor scrolls the
+// homepage, and immediately pauses & mutes whenever any portfolio video is opened.
+function ShowreelBox({ ar, videoOpen = false }) {
   const videoRef = useRef(null);
-  const [load, setLoad] = useState(false);
   const [muted, setMuted] = useState(true);
   const mutedRef = useRef(true);
-  const pausedRef = useRef(paused);
-  const inViewRef = useRef(false);
+  const videoOpenRef = useRef(videoOpen);
   const autoUnmutedAt = useRef(0);
   const userChose = useRef(false);
 
@@ -115,127 +113,127 @@ function ShowreelBox({ ar, paused = false }) {
     setMuted(nextMuted);
   }
 
+  // Pause & mute immediately when any portfolio video opens; resume cleanly when closed.
   useEffect(() => {
+    videoOpenRef.current = videoOpen;
     const el = videoRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") { setLoad(true); return; }
-    const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) { setLoad(true); io.disconnect(); }
-    }, { rootMargin: "300px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
-  // Immediately pause and silence the showreel whenever any video player or modal is open,
-  // and only resume when closed AND the showreel is currently visible on screen.
-  useEffect(() => {
-    pausedRef.current = paused;
-    const el = videoRef.current;
-    if (!el || !load) return;
-    if (paused) {
+    if (!el) return;
+    if (videoOpen) {
       el.pause();
       el.muted = true;
-    } else {
+    } else if (document.visibilityState === "visible") {
       el.muted = mutedRef.current;
-      if (inViewRef.current && document.visibilityState === "visible") {
-        el.play().catch(() => {});
-      }
+      el.play().catch(() => {});
     }
-  }, [paused, load]);
+  }, [videoOpen]);
 
+  // Try starting with sound immediately; if browser autoplay policy blocks sound,
+  // start muted and unlock sound on the very first interaction (touch, click, scroll, key).
   useEffect(() => {
     const el = videoRef.current;
-    if (!el || !load) return;
+    if (!el) return;
     let dead = false;
     let cleaned = false;
-    const events = ["pointerdown", "click", "touchstart", "keydown", "wheel", "scroll"];
+    let trying = false;
+    const events = ["pointerdown", "touchstart", "touchend", "click", "keydown", "wheel", "scroll"];
+
     function stopListening() {
       if (cleaned) return;
       cleaned = true;
       events.forEach((ev) => window.removeEventListener(ev, onInteract, true));
     }
+
     function goMuted() {
       el.muted = true;
       mutedRef.current = true;
       setMuted(true);
-      if (!pausedRef.current && inViewRef.current) el.play().catch(() => {});
+      if (!videoOpenRef.current && document.visibilityState === "visible") {
+        el.play().catch(() => {});
+      }
     }
+
     async function onInteract(ev) {
-      if (dead || userChose.current || cleaned) return;
-      if (pausedRef.current || !inViewRef.current) return;
-      if (document.body.classList.contains("player-open") || document.body.classList.contains("modal-open")) return;
+      if (dead || userChose.current || cleaned || trying) return;
+      if (videoOpenRef.current || document.body.classList.contains("player-open")) return;
       const target = ev && ev.target && ev.target.closest ? ev.target : null;
-      // Never auto-unmute or restart the showreel when the visitor is clicking a video, industry, or brand trigger.
-      if (target && target.closest(".lightbox, .vid-thumb, .industry-grid button, .brand-card")) return;
-      if (mutedRef.current === false) { stopListening(); return; }
+      // Do not wake showreel sound if the visitor is clicking directly on a video card to watch it.
+      if (target && target.closest(".player-shell, .vid-thumb, .sector-dialog .brand-videos button")) return;
+      if (!el.paused && !el.muted && mutedRef.current === false) {
+        stopListening();
+        return;
+      }
+      trying = true;
       autoUnmutedAt.current = Date.now();
       el.muted = false;
-      mutedRef.current = false;
       el.volume = 1;
-      setMuted(false);
       let ok = false;
       try {
         await el.play();
-        await new Promise((r) => setTimeout(r, 150));
-        if (pausedRef.current || !inViewRef.current) {
+        await new Promise((r) => setTimeout(r, 120));
+        if (dead || videoOpenRef.current || document.body.classList.contains("player-open")) {
           el.pause();
           el.muted = true;
+          trying = false;
           return;
         }
         ok = !el.paused && !el.muted;
-      } catch { ok = false; }
+      } catch {
+        ok = false;
+      }
+      trying = false;
       if (dead) return;
-      if (ok) { stopListening(); }
-      else {
+      if (ok) {
+        mutedRef.current = false;
+        setMuted(false);
+        stopListening();
+      } else {
         autoUnmutedAt.current = 0;
         goMuted();
       }
     }
-    if (!pausedRef.current) {
-      el.muted = false;
-      mutedRef.current = false;
-      setMuted(false);
-      el.play().catch(() => {
-        if (dead) return;
-        goMuted();
-      });
-    }
-    events.forEach((ev) => window.addEventListener(ev, onInteract, true));
-    return () => { dead = true; stopListening(); };
-  }, [load]);
 
-  useEffect(() => {
-    const el = videoRef.current;
-    if (!el || !load || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        inViewRef.current = e.isIntersecting;
-        if (e.isIntersecting && !pausedRef.current && document.visibilityState === "visible") {
-          el.muted = mutedRef.current;
-          el.play().catch(() => {});
-        } else {
-          el.pause();
-        }
-      });
-    }, { threshold: 0.2 });
-    io.observe(el);
+    if (!videoOpenRef.current) {
+      el.muted = false;
+      el.volume = 1;
+      el.play()
+        .then(() => {
+          if (dead) return;
+          if (videoOpenRef.current) { el.pause(); el.muted = true; return; }
+          if (!el.paused && !el.muted) {
+            mutedRef.current = false;
+            setMuted(false);
+            stopListening();
+          } else {
+            goMuted();
+          }
+        })
+        .catch(() => {
+          if (dead) return;
+          goMuted();
+        });
+    }
+
     const onVis = () => {
       if (document.visibilityState !== "visible") el.pause();
-      else if (inViewRef.current && !pausedRef.current) {
+      else if (!videoOpenRef.current) {
         el.muted = mutedRef.current;
         el.play().catch(() => {});
       }
     };
+
+    events.forEach((ev) => window.addEventListener(ev, onInteract, true));
     document.addEventListener("visibilitychange", onVis);
     return () => {
-      io.disconnect();
+      dead = true;
+      stopListening();
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [load]);
+  }, []);
 
   function toggleSound(e) {
     if (e && e.stopPropagation) e.stopPropagation();
     const el = videoRef.current;
-    if (!el || pausedRef.current) return;
+    if (!el || videoOpenRef.current) return;
     if (Date.now() - autoUnmutedAt.current < 900) return;
     userChose.current = true;
     const next = !mutedRef.current;
@@ -248,14 +246,14 @@ function ShowreelBox({ ar, paused = false }) {
       <video
         ref={videoRef}
         className="showreel-video"
-        src={load ? SHOWREEL_SRC : undefined}
+        src={SHOWREEL_SRC}
         poster={SHOWREEL_POSTER}
-        muted={muted || paused}
-        autoPlay={load && !paused}
+        muted={muted || videoOpen}
+        autoPlay={!videoOpen}
         loop
         playsInline
         disableRemotePlayback
-        preload="none"
+        preload="auto"
         aria-label={ar ? "ريل محمد قباني" : "Mohamed Kbany showreel"}
         onClick={toggleSound}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSound(e); } }}
@@ -575,7 +573,7 @@ export default function Home({ ar: arPage = false }) {
             </div>
             <ShowreelBox
               ar={ar}
-              paused={Boolean(homePlaying || sectorVideo || playing || sector || brand)}
+              videoOpen={Boolean(homePlaying || sectorVideo || playing)}
             />
             <div className="svc-gate">
               {GATE_SERVICES.map((s) => {
