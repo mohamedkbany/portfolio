@@ -3,7 +3,7 @@ import { useParams, useSearchParams, Link } from "react-router-dom";
 import { db } from "../firebase";
 import { collection, getDocs } from "firebase/firestore";
 import { trackVisit, trackVideoPlay } from "../analytics";
-import { thumb, thumbFallback } from "../youtube";
+import { thumb, thumbFallback, embedUrl } from "../youtube";
 import PlayerOverlay from "../PlayerOverlay";
 import { WA, SiteNav } from "../App";
 import { useOwner, OwnerBar, CardControls } from "../ownerTools";
@@ -69,6 +69,44 @@ export default function Works({ ar = false, hub = false }) {
     loadVideos();
     setPlaying(null);
   }, [cat]);
+
+  // VideoObject markup for the videos on this page. Google's video results need
+  // a name, a thumbnail and an upload date, so a video without a real date in
+  // the database is left out rather than published with a made-up one.
+  useEffect(() => {
+    const id = "works-video-jsonld";
+    const drop = () => { const old = document.getElementById(id); if (old) old.remove(); };
+    const toDate = (v) => {
+      if (v == null) return null;
+      if (typeof v === "number") return new Date(v < 1e12 ? v * 1000 : v);
+      if (typeof v === "string") { const t = Date.parse(v); return Number.isNaN(t) ? null : new Date(t); }
+      if (typeof v === "object" && v.seconds != null) return new Date(v.seconds * 1000);
+      return null;
+    };
+    const items = visible.map((v) => {
+      const when = toDate(v.createdAt);
+      const image = thumb(v.url);
+      if (!when || !image || !v.title || Number.isNaN(when.getTime())) return null;
+      return {
+        "@type": "VideoObject",
+        name: v.title,
+        description: `${v.title} — ${ar ? current.ar : current.en}`,
+        thumbnailUrl: image,
+        uploadDate: when.toISOString(),
+        embedUrl: embedUrl(v.url) || undefined,
+        inLanguage: ar ? "ar" : "en",
+        creator: { "@type": "Person", name: ar ? "محمد القباني" : "Mohamed Kbany" }
+      };
+    }).filter(Boolean);
+    drop();
+    if (!items.length) return undefined;
+    const script = document.createElement("script");
+    script.id = id;
+    script.type = "application/ld+json";
+    script.textContent = JSON.stringify({ "@context": "https://schema.org", "@graph": items });
+    document.head.appendChild(script);
+    return drop;
+  }, [videos, cat, ar, activeKind, shown]);
 
   const current = CATS.find((c) => c.key === cat) || CATS[0];
   const here = hub ? (ar ? "/ar/works" : "/works") : (ar ? `/ar/works/${cat}` : `/works/${cat}`);
