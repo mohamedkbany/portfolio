@@ -128,19 +128,20 @@ function ShowreelBox({ ar, videoOpen = false }) {
   }, [videoOpen]);
 
   // Try starting with sound immediately; if browser autoplay policy blocks sound,
-  // start muted and unlock sound on the very first interaction (touch, click, scroll, key).
+  // start muted and unlock sound synchronously on the very first browser-accepted
+  // activation gesture (touchend, pointerup, click, mousedown, mouse pointerdown, keydown),
+  // plus scroll once the browser marks the page user-activated.
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
     let dead = false;
     let cleaned = false;
-    let trying = false;
-    const events = ["pointerdown", "touchstart", "touchend", "click", "keydown", "wheel", "scroll"];
+    const activationEvents = ["pointerdown", "pointerup", "touchend", "mousedown", "click", "keydown", "scroll"];
 
     function stopListening() {
       if (cleaned) return;
       cleaned = true;
-      events.forEach((ev) => window.removeEventListener(ev, onInteract, true));
+      activationEvents.forEach((ev) => window.removeEventListener(ev, onInteract, true));
     }
 
     function goMuted() {
@@ -152,9 +153,14 @@ function ShowreelBox({ ar, videoOpen = false }) {
       }
     }
 
-    async function onInteract(ev) {
-      if (dead || userChose.current || cleaned || trying) return;
+    function onInteract(ev) {
+      if (dead || userChose.current || cleaned) return;
       if (videoOpenRef.current || document.body.classList.contains("player-open")) return;
+      // On touch devices, pointerdown is NOT an activation event (pointerup/touchend are).
+      // Skipping touch pointerdown avoids muting/pausing mid-gesture before touchend fires.
+      if (ev.type === "pointerdown" && ev.pointerType !== "mouse") return;
+      // Only try on scroll if the browser has already recorded user activation.
+      if (ev.type === "scroll" && !(navigator.userActivation && navigator.userActivation.hasBeenActive)) return;
       const target = ev && ev.target && ev.target.closest ? ev.target : null;
       // Do not wake showreel sound if the visitor is clicking directly on a video card to watch it.
       if (target && target.closest(".player-shell, .vid-thumb, .sector-dialog .brand-videos button")) return;
@@ -162,33 +168,38 @@ function ShowreelBox({ ar, videoOpen = false }) {
         stopListening();
         return;
       }
-      trying = true;
+
+      // Must call unmute + play() SYNCHRONOUSLY inside the user-gesture handler
+      // so iOS Safari and Android Chrome preserve the trusted activation token.
       autoUnmutedAt.current = Date.now();
       el.muted = false;
       el.volume = 1;
-      let ok = false;
-      try {
-        await el.play();
-        await new Promise((r) => setTimeout(r, 120));
-        if (dead || videoOpenRef.current || document.body.classList.contains("player-open")) {
-          el.pause();
-          el.muted = true;
-          trying = false;
-          return;
-        }
-        ok = !el.paused && !el.muted;
-      } catch {
-        ok = false;
-      }
-      trying = false;
-      if (dead) return;
-      if (ok) {
-        mutedRef.current = false;
-        setMuted(false);
-        stopListening();
-      } else {
-        autoUnmutedAt.current = 0;
-        goMuted();
+      const playPromise = el.play();
+      if (playPromise && typeof playPromise.then === "function") {
+        playPromise
+          .then(() => {
+            setTimeout(() => {
+              if (dead) return;
+              if (videoOpenRef.current || document.body.classList.contains("player-open")) {
+                el.pause();
+                el.muted = true;
+                return;
+              }
+              if (!el.paused && !el.muted) {
+                mutedRef.current = false;
+                setMuted(false);
+                stopListening();
+              } else {
+                autoUnmutedAt.current = 0;
+                goMuted();
+              }
+            }, 100);
+          })
+          .catch(() => {
+            if (dead) return;
+            autoUnmutedAt.current = 0;
+            goMuted();
+          });
       }
     }
 
@@ -221,7 +232,7 @@ function ShowreelBox({ ar, videoOpen = false }) {
       }
     };
 
-    events.forEach((ev) => window.addEventListener(ev, onInteract, true));
+    activationEvents.forEach((ev) => window.addEventListener(ev, onInteract, { capture: true, passive: true }));
     document.addEventListener("visibilitychange", onVis);
     return () => {
       dead = true;
