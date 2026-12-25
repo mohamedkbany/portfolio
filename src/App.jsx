@@ -12,16 +12,30 @@ import { trackCvDownload, startHeartbeat, startSessionClock, setTrackingOptOut }
 const WA = "https://wa.me/201025510624?text=Hello!%20I'm%20interested%20in%20professional%20video%20editing%20services.";
 
 // Top navigation shared by the home page and the works pages.
-// Hash links land on the home sections; the home page scrolls to them on arrival.
+// Hash links land on the home sections; clicking them on the same page scrolls smoothly.
 export function SiteNav({ ar = false }) {
+  const { pathname } = useLocation();
   const base = ar ? "/ar" : "";
   const home = ar ? "/ar" : "/";
+
+  function onHashClick(id) {
+    return (e) => {
+      if (pathname === home) {
+        e.preventDefault();
+        const el = document.getElementById(id);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (window.location.hash !== `#${id}`) {
+          window.history.replaceState(null, "", `${home}#${id}`);
+        }
+      }
+    };
+  }
+
   return (
     <nav className="site-nav" aria-label={ar ? "التنقل في الموقع" : "Site"}>
       <Link to={`${base}/works`}>{ar ? "الأعمال" : "Work"}</Link>
-      <Link to={`${home}#services`}>{ar ? "الخدمات" : "Services"}</Link>
-      <Link to={`${home}#process`}>{ar ? "طريقة العمل" : "Process"}</Link>
-      <Link to={`${home}#contact`}>{ar ? "تواصل" : "Contact"}</Link>
+      <Link to={`${home}#services`} onClick={onHashClick("services")}>{ar ? "الخدمات" : "Services"}</Link>
+      <Link to={`${home}#contact`} onClick={onHashClick("contact")}>{ar ? "تواصل" : "Contact"}</Link>
     </nav>
   );
 }
@@ -182,6 +196,23 @@ function ArabicRedirect() {
   return null;
 }
 
+function ScrollManager() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (hash) {
+      const id = hash.slice(1);
+      const timer = setTimeout(() => {
+        const el = document.getElementById(id);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+      return () => clearTimeout(timer);
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    return undefined;
+  }, [pathname, hash]);
+  return null;
+}
+
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
   useEffect(() => {
@@ -209,7 +240,7 @@ export default function App() {
   if (!authReady) return null;
   if (window.location.hash.includes("id_token=")) return <Admin />;
   return (
-    <BrowserRouter><PageMetadata /><ArabicRedirect />
+    <BrowserRouter><PageMetadata /><ArabicRedirect /><ScrollManager />
       {!isAdminHost && window.location.pathname !== "/owner-access" && <OwnerNotifications />}
       <Routes>
         {isAdminHost && <Route path="*" element={<Admin />} />}

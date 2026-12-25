@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useParams, useSearchParams, Link, useNavigate } from "react-router-dom";
+import { useParams, useSearchParams, Link } from "react-router-dom";
 import { db } from "../firebase";
 import { collection, getDocs } from "firebase/firestore";
 import { trackVisit, trackVideoPlay } from "../analytics";
@@ -8,14 +8,13 @@ import PlayerOverlay from "../PlayerOverlay";
 import { SiteNav } from "../App";
 import { useOwner, OwnerBar, CardControls } from "../ownerTools";
 import { INDUSTRIES, ORDER_DOC_ID, industryOrder, sectorList } from "../sectors";
-import { defaultWaLink, waLink } from "../siteConfig";
 import VideoThumb from "../components/VideoThumb";
 import SiteFooter from "../components/SiteFooter";
 
 const CATS = [
-  { key: "ai", en: "AI Creative Solutions", ar: "حلول إبداعية بالذكاء الاصطناعي", shortEn: "AI", shortAr: "AI" },
+  { key: "ai", en: "AI Ads", ar: "إعلانات AI", shortEn: "AI", shortAr: "AI" },
   { key: "motion", en: "Motion Magic", ar: "موشن جرافيك", shortEn: "Motion", shortAr: "موشن" },
-  { key: "editing", en: "Video Editing", ar: "مونتاج الفيديو", shortEn: "Editing", shortAr: "مونتاج" },
+  { key: "editing", en: "Video Editing", ar: "مونتاج", shortEn: "Editing", shortAr: "مونتاج" },
   { key: "tv", en: "TV & Broadcast", ar: "تلفزيون وبث", shortEn: "TV", shortAr: "تلفزيون" },
 ];
 
@@ -31,7 +30,6 @@ const PAGE_SIZE = 24;
 export default function Works({ ar = false, hub = false }) {
   const { cat: paramCat } = useParams();
   const cat = hub ? "all" : paramCat || "ai";
-  const navigate = useNavigate();
   const [videos, setVideos] = useState([]);
   const [savedOrder, setSavedOrder] = useState({});
   const [loading, setLoading] = useState(true);
@@ -46,14 +44,12 @@ export default function Works({ ar = false, hub = false }) {
   const t = (en, arabic) => (ar ? arabic : en);
   const prefix = ar ? "/ar" : "";
 
-  // Base pool for this route: all non-home works on /works hub, or one category on /works/:cat.
   const basePool = useMemo(() => {
     const publicVids = videos.filter((v) => v.category && v.category !== "home");
     if (cat === "all") return publicVids;
     return publicVids.filter((v) => v.category === cat);
   }, [videos, cat]);
 
-  // Industry list ordered by owner's saved preference, with live counts for the current pool.
   const orderedIndustries = useMemo(() => {
     const keys = industryOrder(savedOrder.industries);
     return keys
@@ -68,7 +64,6 @@ export default function Works({ ar = false, hub = false }) {
       .filter(Boolean);
   }, [basePool, cat, savedOrder]);
 
-  // Apply industry filter if selected.
   const filteredBySector = useMemo(() => {
     if (!activeSector) return basePool;
     const matched = sectorList(basePool, activeSector, savedOrder.sectors && savedOrder.sectors[activeSector]);
@@ -85,12 +80,10 @@ export default function Works({ ar = false, hub = false }) {
   );
   const visible = shownList.slice(0, shown);
 
-  // The URL decides the language, so the document follows it: the CSS and the
-  // shared WhatsApp button both read lang/dir from here.
   useEffect(() => {
     document.documentElement.lang = ar ? "ar" : "en";
     document.documentElement.dir = ar ? "rtl" : "ltr";
-    try { window.dispatchEvent(new Event("mk-lang")); } catch (e) {}
+    try { window.dispatchEvent(new Event("mk-lang")); } catch {}
   }, [ar]);
 
   useEffect(() => {
@@ -135,9 +128,7 @@ export default function Works({ ar = false, hub = false }) {
     setPlaying(null);
   }, [cat]);
 
-  // VideoObject markup for the videos on this page. Google's video results need
-  // a name, a thumbnail and an upload date, so a video without a real date in
-  // the database is left out rather than published with a made-up one.
+  // VideoObject markup for the videos on this page.
   useEffect(() => {
     const id = "works-video-jsonld";
     const drop = () => { const old = document.getElementById(id); if (old) old.remove(); };
@@ -176,31 +167,9 @@ export default function Works({ ar = false, hub = false }) {
     return drop;
   }, [visible, ar]);
 
-  const currentCatMeta = CATS.find((c) => c.key === cat);
-  const currentSectorMeta = INDUSTRIES.find((i) => i.key === activeSector);
   const sectorQs = activeSector ? `?sector=${encodeURIComponent(activeSector)}` : "";
   const otherLang =
     (hub ? (ar ? "/works" : "/ar/works") : ar ? `/works/${cat}` : `/ar/works/${cat}`) + sectorQs;
-
-  const galleryWaHref = (() => {
-    if (currentSectorMeta) {
-      const label = ar ? currentSectorMeta.ar : currentSectorMeta.en;
-      return waLink(
-        ar
-          ? `مرحباً محمد! شفت أعمالك في مجال "${label}" على البورتفوليو ومهتم نعمل إعلان مشابه.`
-          : `Hello Mohamed! I saw your "${label}" work on your portfolio and I'd like to discuss a similar project.`
-      );
-    }
-    if (currentCatMeta) {
-      const label = ar ? currentCatMeta.ar : currentCatMeta.en;
-      return waLink(
-        ar
-          ? `مرحباً محمد! شفت أعمالك في "${label}" على البورتفوليو ومهتم نعمل مشروع مشابه.`
-          : `Hello Mohamed! I saw your "${label}" work on your portfolio and I'd like to discuss a similar project.`
-      );
-    }
-    return defaultWaLink(ar);
-  })();
 
   function setSectorFilter(key) {
     const next = new URLSearchParams(search);
@@ -214,13 +183,6 @@ export default function Works({ ar = false, hub = false }) {
     trackVideoPlay(v);
   }
 
-  function handleRequestSimilar() {
-    setPlaying(null);
-    navigate(`${ar ? "/ar" : "/"}#contact`);
-  }
-
-  // Three genuinely different pieces: one from each other category first, so the
-  // end card never offers three videos from the same series.
   function suggestionsFor(v) {
     const others = videos.filter((x) => x.id !== v.id && x.category && x.category !== "home");
     const byCat = {};
@@ -246,9 +208,7 @@ export default function Works({ ar = false, hub = false }) {
 
   return (
     <section className="works" dir={ar ? "rtl" : "ltr"}>
-      {/* The page title is the page's h1 for search; these rules keep it
-          crisp and consistent across EN and AR. */}
-      <style>{`.works h1{font-size:48px;margin:28px 0 22px}@media(max-width:650px){.works h1{font-size:32px;margin:20px 0 16px}}`}</style>
+      <style>{`.works h1{font-size:42px;margin:22px 0 18px}@media(max-width:650px){.works h1{font-size:28px;margin:16px 0 12px}}`}</style>
       <div className="works-top">
         <Link to={ar ? "/ar" : "/"} className="back-btn">
           {ar ? "→" : "←"} {t("Back", "رجوع")}
@@ -259,23 +219,11 @@ export default function Works({ ar = false, hub = false }) {
         </Link>
       </div>
 
-      <h1>{hub ? t("All Selected Works", "كل الأعمال المختارة") : (TITLES[cat] || TITLES.ai)[ar ? 1 : 0]}</h1>
-
-      {hub &&
-        (ar ? (
-          <div className="works-intro">
-            <p>أعمال إعلانات مختارة لبراندات العطور والصيدليات والتجميل والأزياء والإلكترونيات والأغذية في السعودية والإمارات وقطر.</p>
-            <p>اختار القسم أو فلتر حسب مجال نشاطك لمشاهدة الأعمال الأقرب لبراندك.</p>
-          </div>
-        ) : (
-          <p className="works-intro">
-            Selected ad work for perfume, pharmacy, beauty, fashion, electronics and food brands across Saudi Arabia, the UAE and Qatar. Filter by format or industry below.
-          </p>
-        ))}
+      <h1>{hub ? t("Selected Video Work", "كل الأعمال") : (TITLES[cat] || TITLES.ai)[ar ? 1 : 0]}</h1>
 
       <div className="category-links" role="navigation" aria-label={t("Work categories", "أقسام الأعمال")}>
         <Link to={`${prefix}/works`} className={hub ? "tab active" : "tab"}>
-          {t("All Works", "كل الأعمال")}
+          {t("All", "الكل")}
         </Link>
         {CATS.map((c) => (
           <Link
@@ -289,56 +237,50 @@ export default function Works({ ar = false, hub = false }) {
       </div>
 
       {!loading && orderedIndustries.some((i) => i.count > 0) && (
-        <div className="industry-filter-bar" role="group" aria-label={t("Filter by industry", "تصفية حسب المجال")}>
-          <button
-            type="button"
-            aria-pressed={!activeSector}
-            className={"sector-pill" + (!activeSector ? " active" : "")}
-            onClick={() => setSectorFilter("")}
-          >
-            {t("All Industries", "كل المجالات")}
-            <span>{basePool.length}</span>
-          </button>
-          {orderedIndustries
-            .filter((ind) => ind.count > 0 || ind.key === activeSector)
-            .map((ind) => (
-              <button
-                type="button"
-                key={ind.key}
-                aria-pressed={activeSector === ind.key}
-                className={"sector-pill" + (activeSector === ind.key ? " active" : "")}
-                onClick={() => setSectorFilter(ind.key)}
-              >
-                {ar ? ind.ar : ind.en}
-                <span>{ind.count}</span>
-              </button>
-            ))}
-        </div>
-      )}
-
-      {formats.length > 1 && (
-        <div className="cat-tabs">
-          {formats.map((type) => (
+        <div className="works-subbar">
+          <div className="industry-filter-bar" role="group" aria-label={t("Filter by industry", "تصفية حسب المجال")}>
             <button
               type="button"
-              key={type}
-              className={activeKind === type ? "tab active" : "tab"}
-              onClick={() => setKind(type)}
+              aria-pressed={!activeSector}
+              className={"sector-pill" + (!activeSector ? " active" : "")}
+              onClick={() => setSectorFilter("")}
             >
-              {type === "short" ? t("Short Videos (9:16)", "فيديوهات قصيرة (9:16)") : t("Long Videos (16:9)", "فيديوهات طويلة (16:9)")}
+              {t("All Industries", "كل المجالات")}
+              <span>{basePool.length}</span>
             </button>
-          ))}
+            {orderedIndustries
+              .filter((ind) => ind.count > 0 || ind.key === activeSector)
+              .map((ind) => (
+                <button
+                  type="button"
+                  key={ind.key}
+                  aria-pressed={activeSector === ind.key}
+                  className={"sector-pill" + (activeSector === ind.key ? " active" : "")}
+                  onClick={() => setSectorFilter(ind.key)}
+                >
+                  {ar ? ind.ar : ind.en}
+                  <span>{ind.count}</span>
+                </button>
+              ))}
+          </div>
+
+          {formats.length > 1 && (
+            <div className="format-toggle" role="group" aria-label={t("Video format", "مقاس الفيديو")}>
+              {formats.map((type) => (
+                <button
+                  type="button"
+                  key={type}
+                  aria-pressed={activeKind === type}
+                  className={activeKind === type ? "fmt-btn active" : "fmt-btn"}
+                  onClick={() => setKind(type)}
+                >
+                  {type === "short" ? t("Short 9:16", "قصير 9:16") : t("Long 16:9", "طويل 16:9")}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
-
-      <a className="audit-gallery-contact" href={galleryWaHref} target="_blank" rel="noreferrer">
-        {currentSectorMeta
-          ? t(
-              `Request a ${currentSectorMeta.en} video on WhatsApp ↗`,
-              `اطلب فيديو لمجال ${currentSectorMeta.ar} على واتساب ↗`
-            )
-          : t("Discuss a similar project on WhatsApp ↗", "اتكلم معايا على واتساب عن مشروع مشابه ↗")}
-      </a>
 
       {owner && !hub && (
         <OwnerBar category={cat} allVideos={allRaw} onChanged={loadVideos} defaultType={activeKind || "short"} />
@@ -398,13 +340,11 @@ export default function Works({ ar = false, hub = false }) {
 
       {playing && (
         <PlayerOverlay
-          key={playing.id || playing.url}
           video={playing}
           playlist={shownList}
           suggestions={suggestionsFor(playing)}
           onClose={() => setPlaying(null)}
           onPick={(v) => setPlaying(v)}
-          onRequestSimilar={handleRequestSimilar}
         />
       )}
     </section>

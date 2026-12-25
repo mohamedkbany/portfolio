@@ -1,21 +1,35 @@
-import { PROCESS_STEPS, ENGAGEMENT_PACKAGES, TESTIMONIALS } from "../siteConfig";
+import { PROCESS_STEPS, ENGAGEMENT_PACKAGES, TESTIMONIALS, waLink } from "../siteConfig";
 
-export default function ProcessPackages({ ar = false, onSelectPackage }) {
+export default function ProcessPackages({ ar = false }) {
   const t = (en, arabic) => (ar ? arabic : en);
 
   return (
     <>
-      <section className="process-section" id="process">
+      <section className="about-brief" id="about">
+        <p className="about-brief-text">
+          {t(
+            "5 years crafting high-retention video ads, AI commercials and motion graphics for brands across Egypt, Saudi Arabia, the UAE and Qatar — tailored to local taste, pacing and 9:16 platforms.",
+            "خبرة 5 سنوات في صناعة إعلانات الفيديو والذكاء الاصطناعي والموشن جرافيك لبراندات في مصر والسعودية والإمارات وقطر — بأسلوب سريع ومصمم خصيصاً للذوق الخليجي والمصري ومنصات 9:16."
+          )}
+        </p>
+        <p className="about-brief-brands">
+          {t("Trusted by teams including:", "تعاونت مع فرق وبراندات منها:")}{" "}
+          <span>Virone Media · SAMAA Pharmacies · Zahrat Haneen · ADFAZ · Al Rayyan Club · Infinix</span>
+        </p>
+      </section>
+
+      <section className="process-strip" id="process">
         <p className="kicker">{t("HOW WE WORK", "إزاي بنشتغل سوا")}</p>
-        <h2>{t("From Brief to Launch-Ready Ad in 4 Clear Steps", "من الفكرة لإعلان جاهز للنشر في 4 خطوات واضحة")}</h2>
-        <div className="process-grid">
+        <div className="process-row">
           {PROCESS_STEPS.map((step) => {
             const copy = ar ? step.ar : step.en;
             return (
-              <div key={step.n} className="process-card">
+              <div key={step.n} className="process-mini">
                 <span className="process-num">{step.n}</span>
-                <h3>{copy.title}</h3>
-                <p>{copy.desc}</p>
+                <div>
+                  <h3>{copy.title}</h3>
+                  <p>{copy.desc}</p>
+                </div>
               </div>
             );
           })}
@@ -23,14 +37,8 @@ export default function ProcessPackages({ ar = false, onSelectPackage }) {
       </section>
 
       <section className="packages-section" id="packages">
-        <p className="kicker">{t("WAYS TO COLLABORATE", "أنظمة العمل")}</p>
-        <h2>{t("Flexible Options for Every Stage of Your Brand", "اختار نظام العمل المناسب لبراندك")}</h2>
-        <p className="hint">
-          {t(
-            "Start with a single test commercial or lock in a monthly content partner. Pick an option below to pre-fill your brief.",
-            "ابدأ بإعلان تجريبي واحد أو اشترك في باقة شهرية مستمرة لبراندك. اختار النظام المناسب وهيتجهّزلك البريف فوراً."
-          )}
-        </p>
+        <p className="kicker">{t("WAYS TO WORK TOGETHER", "أنظمة العمل")}</p>
+        <h2>{t("Choose What Fits Your Brand", "اختار النظام المناسب لبراندك")}</h2>
 
         <div className="packages-grid">
           {ENGAGEMENT_PACKAGES.map((pkg) => {
@@ -45,13 +53,14 @@ export default function ProcessPackages({ ar = false, onSelectPackage }) {
                     <li key={i}>{pt}</li>
                   ))}
                 </ul>
-                <button
-                  type="button"
+                <a
                   className={pkg.popular ? "btn primary pkg-btn" : "btn pkg-btn"}
-                  onClick={() => onSelectPackage && onSelectPackage(pkg.key)}
+                  href={waLink(copy.waMsg)}
+                  target="_blank"
+                  rel="noreferrer"
                 >
                   {copy.cta}
-                </button>
+                </a>
               </article>
             );
           })}

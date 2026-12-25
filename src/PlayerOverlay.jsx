@@ -26,12 +26,13 @@ export default function PlayerOverlay({
   playlist = [],
   onClose,
   onPick,
-  onRequestSimilar,
 }) {
   const isMp4 = isMp4Url(video.url);
   const mountRef = useRef(null);
   const wrapRef = useRef(null);
   const playerRef = useRef(null);
+  const videoRef = useRef(video);
+  videoRef.current = video;
   const touchStartRef = useRef(null);
   const [ended, setEnded] = useState(false);
   const watchRef = useRef(0);
@@ -48,14 +49,12 @@ export default function PlayerOverlay({
     .filter((s) => s && (s.id || s.url) !== (video.id || video.url) && s.url !== video.url)
     .slice(0, 3);
 
-  // Deduplicated playlist for Reels-style prev/next navigation.
   const list = Array.isArray(playlist) && playlist.length > 1 ? playlist : [];
   const currentIdx = list.findIndex(
     (item) => (item.id && video.id && item.id === video.id) || (item.url && item.url === video.url)
   );
   const canStep = currentIdx !== -1 && list.length > 1 && typeof onPick === "function";
 
-  // Pre-filled WhatsApp CTA carrying the exact video title in the visitor's language.
   const waSimilar = video.title
     ? waLink(
         ar
@@ -65,6 +64,7 @@ export default function PlayerOverlay({
     : defaultWaLink(ar);
 
   function sample(position, playing) {
+    const cur = videoRef.current;
     playbackRef.current = playbackStep(
       playbackRef.current,
       position,
@@ -75,7 +75,7 @@ export default function PlayerOverlay({
     watchRef.current = playbackRef.current.seconds;
     if (!countedRef.current && watchRef.current >= 5) {
       countedRef.current = true;
-      trackMeasuredView(video, watchRef.current, playbackId.current);
+      trackMeasuredView(cur, watchRef.current, playbackId.current);
     }
   }
 
@@ -96,7 +96,8 @@ export default function PlayerOverlay({
   function reportWatch(completed, followed) {
     if (reportedRef.current) return;
     reportedRef.current = true;
-    if (watchRef.current >= 2) trackWatch(video, watchRef.current, completed, followed);
+    const cur = videoRef.current;
+    if (watchRef.current >= 2) trackWatch(cur, watchRef.current, completed, followed);
   }
 
   // Flush watch depth when the tab hides/closes mid-play (session clock calls this).
@@ -104,11 +105,12 @@ export default function PlayerOverlay({
     setWatchFlush(() => {
       if (reportedRef.current) return;
       if (watchRef.current >= 2) {
+        const cur = videoRef.current;
         reportedRef.current = true;
         beaconEvent("video_watch", {
-          videoId: video.id || video.url || "",
-          title: video.title || "",
-          category: video.category || "",
+          videoId: cur.id || cur.url || "",
+          title: cur.title || "",
+          category: cur.category || "",
           seconds: watchRef.current,
           completed: endedRef.current,
           followed: false,
@@ -116,16 +118,14 @@ export default function PlayerOverlay({
       }
     });
     return () => setWatchFlush(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [video]);
+  }, []);
 
-  // Create the player once. Fullscreen is opt-in (the ⤢ button): requesting it on
-  // open swallowed the first click on the close button in some browsers.
+  // Create the YT player once (persists smoothly across Prev/Next without modal flicker).
   useEffect(() => {
     if (isMp4) {
       return () => {
         if (document.fullscreenElement) {
-          try { document.exitFullscreen().catch(() => {}); } catch (e) {}
+          try { document.exitFullscreen().catch(() => {}); } catch {}
         }
       };
     }
@@ -133,68 +133,68 @@ export default function PlayerOverlay({
     loadYT().then((YT) => {
       if (cancelled || !mountRef.current) return;
       playerRef.current = new YT.Player(mountRef.current, {
-        videoId: ytId(video.url),
+        videoId: ytId(videoRef.current.url),
         playerVars: { autoplay: 1, rel: 0, playsinline: 1 },
         events: {
           onReady: (e) => {
-            try { e.target.unMute(); e.target.setVolume(100); e.target.playVideo(); } catch (err) {}
+            try { e.target.unMute(); e.target.setVolume(100); e.target.playVideo(); } catch {}
           },
           onStateChange: (e) => {
             try {
               if (e.data === 1) { e.target.unMute(); }
               if (e.data === 0) { setEnded(true); endedRef.current = true; }
-            } catch (err) {}
+            } catch {}
           },
         },
       });
       window.__mkPlayer = playerRef.current;
     });
-    // A YouTube Short loops, so it never sends the "ended" state. Treat reaching
-    // the end of its own duration (or the playhead jumping back to the start) as
-    // the end of the video: pause it and show the end card.
     const watchTick = setInterval(() => {
       try {
         const p = playerRef.current;
         if (!p || !p.getPlayerState) return;
-        // Keep a looping Short silent while the end card is up: the embed can
-        // restart itself, so pause it on every tick until the card is dismissed.
         if (endedRef.current) {
-          if (p.getPlayerState() === 1) { try { p.pauseVideo(); } catch (e) {} }
+          if (p.getPlayerState() === 1) { try { p.pauseVideo(); } catch {} }
           return;
         }
         const t = p.getCurrentTime ? p.getCurrentTime() : 0;
         const dur = p.getDuration ? p.getDuration() : 0;
         sample(t, p.getPlayerState() === 1);
         if (dur > 1 && !endedRef.current && (t >= dur - 0.6 || (lastTick.current > 1 && t < lastTick.current - 1))) {
-          try { p.pauseVideo(); } catch (e) {}
+          try { p.pauseVideo(); } catch {}
           setEnded(true);
           endedRef.current = true;
         }
         lastTick.current = t;
-      } catch (e) {}
+      } catch {}
     }, 500);
     return () => {
       cancelled = true;
       clearInterval(watchTick);
-      try { playerRef.current && playerRef.current.destroy(); } catch (e) {}
+      try { playerRef.current && playerRef.current.destroy(); } catch {}
       playerRef.current = null;
       if (document.fullscreenElement) {
-        try { document.exitFullscreen().catch(() => {}); } catch (e) {}
+        try { document.exitFullscreen().catch(() => {}); } catch {}
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [isMp4]);
 
-  // Swap video when a suggestion or playlist item is picked.
+  // Swap video smoothly in-place without unmounting the modal or destroying the player.
   useEffect(() => {
+    setEnded(false);
+    endedRef.current = false;
+    watchRef.current = 0;
+    reportedRef.current = false;
+    countedRef.current = false;
+    lastTick.current = 0;
+    playbackId.current = crypto.randomUUID();
+    playbackRef.current = { seconds: 0, position: 0, at: performance.now(), playing: false };
     if (!isMp4 && playerRef.current && playerRef.current.loadVideoById) {
-      setEnded(false);
-      endedRef.current = false;
-      lastTick.current = 0;
       try {
         playerRef.current.loadVideoById(ytId(video.url));
         playerRef.current.unMute();
-      } catch (e) {}
+      } catch {}
     }
   }, [video.url, isMp4]);
 
@@ -204,7 +204,7 @@ export default function PlayerOverlay({
     reportWatch(endedRef.current, false);
     onClose();
     if (document.fullscreenElement) {
-      try { document.exitFullscreen().catch(() => {}); } catch (e) {}
+      try { document.exitFullscreen().catch(() => {}); } catch {}
     }
   }
 
@@ -259,19 +259,12 @@ export default function PlayerOverlay({
     const el = wrapRef.current;
     if (!el) return;
     if (document.fullscreenElement) {
-      try { document.exitFullscreen().catch(() => {}); } catch (e) {}
+      try { document.exitFullscreen().catch(() => {}); } catch {}
       return;
     }
     if (el.requestFullscreen) {
-      try { el.requestFullscreen().catch(() => {}); } catch (e) {}
+      try { el.requestFullscreen().catch(() => {}); } catch {}
     }
-  }
-
-  function handleBriefJump() {
-    if (!onRequestSimilar) return;
-    reportWatch(endedRef.current, true);
-    closedRef.current = true;
-    onRequestSimilar(video);
   }
 
   return (
@@ -337,6 +330,7 @@ export default function PlayerOverlay({
           <div className={(video.type === "short" ? "player short" : "player") + (ended ? " is-ended" : "")}>
             {isMp4 ? (
               <video
+                key={video.url}
                 className="mp4-mount"
                 src={video.url}
                 autoPlay
@@ -405,19 +399,12 @@ export default function PlayerOverlay({
               </button>
             </div>
           )}
-          <div className="player-dock-ctas">
-            <a className="dock-wa" href={waSimilar} target="_blank" rel="noreferrer">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
-                <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.2-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.5-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9 1-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.5.5c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.3 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.4.1.1.1.7-.1 1.3z"/>
-              </svg>
-              <span>{ar ? "عايز فيديو زي ده؟" : "Want a video like this?"}</span>
-            </a>
-            {onRequestSimilar && (
-              <button type="button" className="dock-brief" onClick={handleBriefJump}>
-                {ar ? "جهّز بريف سريع" : "Start a Quick Brief"}
-              </button>
-            )}
-          </div>
+          <a className="dock-wa" href={waSimilar} target="_blank" rel="noreferrer">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.2-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.5-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9 1-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.5.5c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.3 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.4.1.1.1.7-.1 1.3z"/>
+            </svg>
+            <span>{ar ? "عايز فيديو زي ده؟ واتساب" : "Want one like this? WhatsApp"}</span>
+          </a>
         </div>
       </div>
     </div>
