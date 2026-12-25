@@ -8,6 +8,12 @@
 // over in the browser exactly as before; the markup only makes the server's
 // HTML carry the page text (title, section name, video titles).
 //
+// VideoObject dates: each video's upload date is stored as createdAt in
+// Firestore (pulled from YouTube), and the works pages read it at render
+// time. Because the pages are built here, a data-only change in Firestore
+// reaches the served HTML on the next build, which Vercel runs on a push
+// to main.
+//
 // Each page is prerendered once per language: the English page at its own path
 // and the Arabic page at the same path under /ar. The two are declared to
 // Google as translations of each other with hreflang, and each one carries its
