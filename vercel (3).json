@@ -1,0 +1,67 @@
+{
+  "rewrites": [
+    {
+      "source": "/__/auth/:path*",
+      "destination": "https://mohamedkbany-portfolio.firebaseapp.com/__/auth/:path*"
+    },
+    {
+      "source": "/works",
+      "destination": "/works/index.html"
+    },
+    {
+      "source": "/works/ai",
+      "destination": "/works/ai/index.html"
+    },
+    {
+      "source": "/works/motion",
+      "destination": "/works/motion/index.html"
+    },
+    {
+      "source": "/works/editing",
+      "destination": "/works/editing/index.html"
+    },
+    {
+      "source": "/works/tv",
+      "destination": "/works/tv/index.html"
+    },
+    {
+      "source": "/ar",
+      "destination": "/ar/index.html"
+    },
+    {
+      "source": "/ar/works",
+      "destination": "/ar/works/index.html"
+    },
+    {
+      "source": "/ar/works/ai",
+      "destination": "/ar/works/ai/index.html"
+    },
+    {
+      "source": "/ar/works/motion",
+      "destination": "/ar/works/motion/index.html"
+    },
+    {
+      "source": "/ar/works/editing",
+      "destination": "/ar/works/editing/index.html"
+    },
+    {
+      "source": "/ar/works/tv",
+      "destination": "/ar/works/tv/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/app-shell.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/admin-218405",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
+  ]
+}
