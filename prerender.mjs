@@ -205,9 +205,9 @@ function jsonLd(page) {
       description: ar
         ? 'أعمال مختارة في إعلانات الذكاء الاصطناعي والموشن جرافيك والمونتاج لبراندات مصر والسعودية والإمارات وقطر.'
         : 'Selected AI video ads, motion graphics, and commercial editing for brands in Egypt, Saudi Arabia, the UAE, and Qatar.',
-      thumbnailUrl: 'https://res.cloudinary.com/vgnnxs1g/image/upload/f_auto,q_auto,w_960/v1797248868/showreel-2026-poster.jpg',
-      contentUrl: 'https://res.cloudinary.com/vgnnxs1g/video/upload/v1797248857/showreel-2026.mp4',
-      uploadDate: '2026-12-14T11:47:38Z',
+      thumbnailUrl: 'https://res.cloudinary.com/vgnnxs1g/image/upload/f_auto,q_auto,w_960/v1798282684/tnd0qzkm4njochovjdtg.jpg',
+      contentUrl: 'https://res.cloudinary.com/vgnnxs1g/video/upload/v1798282712/g68sh1vcizla3ewufjae.mp4',
+      uploadDate: '2026-12-26T10:58:32Z',
       duration: 'PT64S',
       inLanguage: ar ? 'ar' : 'en',
       creator: { '@id': BASE + '/#person' },

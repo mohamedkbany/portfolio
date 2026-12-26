@@ -102,8 +102,8 @@ function downloadCv(e) {
 // The TV works themselves stay untouched at /works/tv.
 const GATE_SERVICES = SERVICE_ITEMS.filter((s) => s.cat !== "tv");
 
-const SHOWREEL_SRC = "https://res.cloudinary.com/vgnnxs1g/video/upload/v1797248857/showreel-2026.mp4";
-const SHOWREEL_POSTER = "https://res.cloudinary.com/vgnnxs1g/image/upload/f_auto,q_auto,w_960/v1797248868/showreel-2026-poster.jpg";
+const SHOWREEL_SRC = "https://res.cloudinary.com/vgnnxs1g/video/upload/v1798282712/g68sh1vcizla3ewufjae.mp4";
+const SHOWREEL_POSTER = "https://res.cloudinary.com/vgnnxs1g/image/upload/f_auto,q_auto,w_960/v1798282684/tnd0qzkm4njochovjdtg.jpg";
 
 function processVideoDocs(docs) {
   const orderDoc = docs.find((d) => d.id === ORDER_DOC_ID) || {};
