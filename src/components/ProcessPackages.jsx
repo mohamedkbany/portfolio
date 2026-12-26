@@ -1,4 +1,5 @@
-import { PROCESS_STEPS, ENGAGEMENT_PACKAGES, TESTIMONIALS, waLink } from "../siteConfig";
+import { PROCESS_STEPS, ENGAGEMENT_PACKAGES, waLink } from "../siteConfig";
+import { trackPackageClick } from "../analytics";
 
 export default function ProcessPackages({ ar = false }) {
   const t = (en, arabic) => (ar ? arabic : en);
@@ -58,6 +59,7 @@ export default function ProcessPackages({ ar = false }) {
                   href={waLink(copy.waMsg)}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={() => trackPackageClick(pkg.key, copy.title)}
                 >
                   {copy.cta}
                 </a>
@@ -66,24 +68,6 @@ export default function ProcessPackages({ ar = false }) {
           })}
         </div>
       </section>
-
-      {TESTIMONIALS.length > 0 && (
-        <section className="testimonials-section" id="testimonials">
-          <p className="kicker">{t("CLIENT FEEDBACK", "آراء العملاء")}</p>
-          <h2>{t("What Brands Say", "ماذا يقول العملاء")}</h2>
-          <div className="testimonials-grid">
-            {TESTIMONIALS.map((item, idx) => (
-              <blockquote key={idx} className="testimonial-card">
-                <p>“{ar ? item.quoteAr : item.quoteEn}”</p>
-                <footer>
-                  <strong>{item.name}</strong>
-                  <span>{item.role}{item.market ? ` · ${item.market}` : ""}</span>
-                </footer>
-              </blockquote>
-            ))}
-          </div>
-        </section>
-      )}
     </>
   );
 }

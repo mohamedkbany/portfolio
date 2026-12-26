@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { EMAIL, PHONE_DISPLAY, BOOKING_URL, defaultWaLink, mailtoLink, copyText } from "../siteConfig";
+import { trackEmailAction, trackWhatsappClick } from "../analytics";
 
 export default function DirectContact({ ar = false }) {
   const [copied, setCopied] = useState(false);
   const t = (en, arabic) => (ar ? arabic : en);
 
   async function handleCopy() {
+    trackEmailAction("copy");
     const ok = await copyText(EMAIL);
     if (ok) {
       setCopied(true);
@@ -27,7 +29,13 @@ export default function DirectContact({ ar = false }) {
       </p>
 
       <div className="direct-contact-grid">
-        <a className="dc-card dc-wa" href={defaultWaLink(ar)} target="_blank" rel="noreferrer">
+        <a
+          className="dc-card dc-wa"
+          href={defaultWaLink(ar)}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => trackWhatsappClick("direct_contact", { label: "Direct Contact WhatsApp" })}
+        >
           <div className="dc-top">
             <b>{t("WhatsApp", "واتساب")}</b>
             <span className="dc-badge">
@@ -49,6 +57,7 @@ export default function DirectContact({ ar = false }) {
           <a
             className="dc-value ltr-val"
             href={mailtoLink(t("Video Project Inquiry", "استفسار عن مشروع فيديو"))}
+            onClick={() => trackEmailAction("mailto")}
           >
             <bdi dir="ltr">{EMAIL}</bdi>
           </a>

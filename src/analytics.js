@@ -132,7 +132,15 @@ function readCampaign() {
   if (q.get("utm_campaign")) out.utmCampaign = cut(q.get("utm_campaign"));
   if (q.get("utm_content")) out.utmContent = cut(q.get("utm_content"));
   if (q.get("utm_term")) out.utmTerm = cut(q.get("utm_term"));
+  const clientTag = cut(q.get("client") || q.get("ref") || "");
+  if (clientTag) {
+    out.clientTag = clientTag;
+    if (!out.utmCampaign) out.utmCampaign = clientTag;
+  }
   return out;
+}
+export function getActiveCampaign() {
+  return { ...campaignFields(), ...readCampaign() };
 }
 function rememberCampaign() {
   try {
@@ -233,8 +241,19 @@ export function trackVisit() {
   ]).then(([fb, geo]) => {
     if (!fb || trackingDisabled()) return;
     logEvent("visit", { ...base, ...geo });
-    const where = geo.country ? ` \u00b7 ${geo.country}` : "";
-    notify("visit", "New visit", `New visit on ${window.location.pathname}${where} \u00b7 ${base.device}`, "\u{1F441}");
+    const where = geo.country ? ` · ${geo.country}${geo.city ? ` (${geo.city})` : ""}` : "";
+    const clientName = base.clientTag || base.utmCampaign || "";
+    if (clientName) {
+      notify(
+        "client_visit",
+        `Client opened link: ${clientName}`,
+        `🎯 ${clientName} opened ${window.location.pathname}${where} · ${base.device}`,
+        "🎯",
+        { clientTag: clientName, country: geo.country || "", city: geo.city || "", device: base.device || "" }
+      );
+    } else {
+      notify("visit", "New visit", `New visit on ${window.location.pathname}${where} · ${base.device}`, "👁");
+    }
   });
 }
 
@@ -349,4 +368,101 @@ export function trackWatch(v, seconds, completed, followed) {
     completed: !!completed,
     followed: !!followed,
   });
+}
+
+// --- Lead Intent & Conversion Tracking v3 ---
+
+export function trackSectorOpen(sectorKey, sectorLabel = "") {
+  if (trackingDisabled() || !sectorKey) return;
+  logEvent("sector_open", { sector: String(sectorKey), sectorLabel: String(sectorLabel || sectorKey) });
+}
+
+export function trackWhatsappClick(source, meta = {}) {
+  if (trackingDisabled()) return;
+  const cleanMeta = {
+    source: String(source || "unknown"),
+    ...(meta.videoId ? { videoId: String(meta.videoId) } : {}),
+    ...(meta.title ? { title: String(meta.title).slice(0, 120) } : {}),
+    ...(meta.sector ? { sector: String(meta.sector) } : {}),
+    ...(meta.packageKey ? { packageKey: String(meta.packageKey) } : {}),
+    ...(meta.brandName ? { brandName: String(meta.brandName).slice(0, 80) } : {}),
+    ...(meta.label ? { label: String(meta.label).slice(0, 120) } : {}),
+  };
+  // Use beaconEvent so navigation to wa.me never cancels the write.
+  beaconEvent("whatsapp_click", cleanMeta);
+  const detail = cleanMeta.title || cleanMeta.label || cleanMeta.brandName || cleanMeta.sector || cleanMeta.packageKey || cleanMeta.source;
+  notify("whatsapp", "WhatsApp Click", `Clicked WhatsApp (${detail})`, "💬", cleanMeta);
+}
+
+export function trackPackageClick(packageKey, title = "") {
+  if (trackingDisabled()) return;
+  beaconEvent("package_click", { packageKey: String(packageKey || ""), title: String(title || "") });
+  trackWhatsappClick("package", { packageKey, label: title || packageKey });
+}
+
+export function trackEmailAction(action = "copy") {
+  if (trackingDisabled()) return;
+  logEvent("email_action", { action: String(action) });
+  notify("email", "Email Contact", action === "copy" ? "Visitor copied your email" : "Visitor clicked Email link", "✉️", { action });
+}
+
+const reelMilestones = new Set();
+export function trackShowreelEvent(action, extra = {}) {
+  if (trackingDisabled() || !action) return;
+  const key = String(action);
+  if (reelMilestones.has(key)) return;
+  reelMilestones.add(key);
+  logEvent("showreel_event", { action: key, ...extra });
+}
+
+export function trackBriefSubmit(brief) {
+  if (trackingDisabled() || !brief) return;
+  const payload = {
+    industry: String(brief.industry || "").slice(0, 60),
+    industryLabel: String(brief.industryLabel || "").slice(0, 80),
+    service: String(brief.service || "").slice(0, 60),
+    serviceLabel: String(brief.serviceLabel || "").slice(0, 80),
+    market: String(brief.market || "").slice(0, 60),
+    marketLabel: String(brief.marketLabel || "").slice(0, 80),
+    brandName: String(brief.brandName || "").slice(0, 100),
+    notes: String(brief.notes || "").slice(0, 300),
+    lang: String(brief.lang || "ar"),
+  };
+  // Beacon survives instant redirect to WhatsApp; notify alerts owner immediately.
+  beaconEvent("brief_submitted", payload);
+  const summary = `${payload.industryLabel || payload.industry} · ${payload.serviceLabel || payload.service} · ${payload.marketLabel || payload.market}${payload.brandName ? ` (${payload.brandName})` : ""}`;
+  notify("brief", "🔥 New Project Brief", summary, "🔥", payload);
+}
+
+let scrollWatcherAttached = false;
+const scrollSent = new Set();
+export function startScrollTracking() {
+  if (trackingDisabled() || scrollWatcherAttached) return;
+  scrollWatcherAttached = true;
+  let ticking = false;
+  const check = () => {
+    ticking = false;
+    if (trackingDisabled()) return;
+    const doc = document.documentElement;
+    const max = Math.max(1, doc.scrollHeight - window.innerHeight);
+    const pct = Math.min(100, Math.round((window.scrollY / max) * 100));
+    const path = window.location.pathname;
+    for (const mark of [50, 75, 95]) {
+      const k = `${path}:${mark}`;
+      if (pct >= mark && !scrollSent.has(k)) {
+        scrollSent.add(k);
+        logEvent("scroll_depth", { depth: mark });
+      }
+    }
+  };
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(check);
+      }
+    },
+    { passive: true }
+  );
 }

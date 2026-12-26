@@ -1,7 +1,7 @@
 import { eventSession, quarantinedSessions } from "./traffic-policy";
 import { useEffect, useRef, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
-import { collection, onSnapshot, doc, updateDoc } from "firebase/firestore";
+import { collection, onSnapshot, doc, updateDoc, query, orderBy, limit } from "firebase/firestore";
 import { auth, db, ADMIN_EMAIL } from "./firebase";
 import { setTrackingOptOut } from "./analytics";
 import "./owner-notifications.css";
@@ -61,11 +61,13 @@ export default function OwnerNotifications() {
       } else seen.current=new Set(raw.map(n=>n.id));
       setItems(clean);
     };
-    const unsubscribe = onSnapshot(collection(db,"notifications"), snap => {
+    const notifQuery = query(collection(db, "notifications"), orderBy("createdAt", "desc"), limit(60));
+    const eventsQuery = query(collection(db, "analytics"), orderBy("createdAt", "desc"), limit(160));
+    const unsubscribe = onSnapshot(notifQuery, snap => {
       raw=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
       publish();setError(false);
     },()=>setError(true));
-    const stopEvents = onSnapshot(collection(db,"analytics"), snap => { events=snap.docs.map(d=>({id:d.id,...d.data()})); publish(); },()=>setError(true));
+    const stopEvents = onSnapshot(eventsQuery, snap => { events=snap.docs.map(d=>({id:d.id,...d.data()})); publish(); },()=>setError(true));
     const cadence=setInterval(publish,1000);
     return ()=>{unsubscribe();stopEvents();clearInterval(cadence);clearTimeout(timer);};
   },[owner]);

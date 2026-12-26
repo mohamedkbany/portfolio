@@ -13,6 +13,16 @@
 // that was never saved looks cleanly sorted.
 
 export const ORDER_DOC_ID = "_order";
+export const SITE_CONFIG_DOC_ID = "_siteConfig";
+
+// Normalize known video document overrides in one place so Home, Works, and IndustryPage stay DRY.
+export function normalizeVideoDoc(v) {
+  if (!v) return v;
+  if (v.id === "OHkdV3yEbsNBHUsfCDXW") {
+    return { ...v, url: "https://res.cloudinary.com/m6ukdjvl/video/upload/v1795649072/1-virone-ad23.mp4" };
+  }
+  return v;
+}
 
 // Strongest commercial order for Egypt & Gulf brands (10 industries = 5 balanced 2-col rows).
 export const INDUSTRIES = [

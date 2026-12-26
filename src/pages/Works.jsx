@@ -1,10 +1,11 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams, Link } from "react-router-dom";
-import { trackVisit, trackVideoPlay } from "../analytics";
+import { trackVisit, trackVideoPlay, trackSectorOpen, getActiveCampaign } from "../analytics";
+import { initClarity } from "../clarity";
 import { thumb, embedUrl } from "../youtube";
 import { SiteNav } from "../App";
 import { useOwner } from "../ownerTools";
-import { INDUSTRIES, ORDER_DOC_ID, industryOrder, sectorList } from "../sectors";
+import { INDUSTRIES, ORDER_DOC_ID, SITE_CONFIG_DOC_ID, industryOrder, normalizeVideoDoc, sectorList } from "../sectors";
 import { getCachedVideos, fetchVideosDocs, invalidateVideosCache } from "../dataCache";
 import VideoThumb from "../components/VideoThumb";
 import SiteFooter from "../components/SiteFooter";
@@ -54,15 +55,10 @@ const PAGE_SIZE = 24;
 
 function parseDocs(docs) {
   const orderDoc = docs.find((d) => d.id === ORDER_DOC_ID) || {};
-  const raw = docs
-    .filter((v) => !v.id.startsWith("_"))
-    .map((v) =>
-      v.id === "OHkdV3yEbsNBHUsfCDXW"
-        ? { ...v, url: "https://res.cloudinary.com/m6ukdjvl/video/upload/v1795649072/1-virone-ad23.mp4" }
-        : v
-    );
+  const siteConfig = docs.find((d) => d.id === SITE_CONFIG_DOC_ID) || {};
+  const raw = docs.filter((v) => !v.id.startsWith("_")).map(normalizeVideoDoc);
   const all = raw.filter((v) => !v.deleted).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  return { orderDoc, raw, all };
+  return { orderDoc, siteConfig, raw, all };
 }
 
 export default function Works({ ar = false, hub = false }) {
@@ -158,6 +154,8 @@ export default function Works({ ar = false, hub = false }) {
         setSavedOrder(p.orderDoc);
         setAllRaw(p.raw);
         setVideos(p.all);
+        const camp = getActiveCampaign();
+        initClarity(p.siteConfig?.clarityId, { lang: ar ? "ar" : "en", section: cat, client: camp.clientTag || camp.utmCampaign || "" });
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -215,7 +213,11 @@ export default function Works({ ar = false, hub = false }) {
   function setSectorFilter(key) {
     const next = new URLSearchParams(search);
     if (!key || key === activeSector) next.delete("sector");
-    else next.set("sector", key);
+    else {
+      next.set("sector", key);
+      const found = INDUSTRIES.find((x) => x.key === key);
+      trackSectorOpen(key, found ? (ar ? found.ar : found.en) : key);
+    }
     setSearch(next, { replace: true });
   }
 

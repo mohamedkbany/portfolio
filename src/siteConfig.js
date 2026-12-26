@@ -45,7 +45,9 @@ export async function copyText(text) {
   }
 }
 
-// Optional links & testimonials — populate with verified URLs/quotes to display automatically.
+// Optional links & analytics integrations.
+// CLARITY_ID can be set here OR saved live from Admin -> Settings (stored in videos/_siteConfig).
+export const CLARITY_ID = "";
 export const BOOKING_URL = "";
 export const SOCIAL_LINKS = [
   // { id: "youtube", label: "YouTube", href: "https://youtube.com/@..." },

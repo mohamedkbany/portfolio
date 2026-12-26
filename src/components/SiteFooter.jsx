@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { EMAIL, PHONE_DISPLAY, SERVICE_ITEMS, SOCIAL_LINKS, BOOKING_URL, defaultWaLink, mailtoLink, copyText } from "../siteConfig";
 import { INDUSTRIES } from "../sectors";
+import { trackEmailAction, trackWhatsappClick } from "../analytics";
 
 export default function SiteFooter({ ar = false }) {
   const [copied, setCopied] = useState(false);
@@ -9,6 +10,7 @@ export default function SiteFooter({ ar = false }) {
   const prefix = ar ? "/ar" : "";
 
   async function copyEmail() {
+    trackEmailAction("copy");
     const ok = await copyText(EMAIL);
     if (ok) {
       setCopied(true);
@@ -42,11 +44,21 @@ export default function SiteFooter({ ar = false }) {
         </p>
 
         <div className="footer-contact-links">
-          <a className="footer-direct" href={defaultWaLink(ar)} target="_blank" rel="noreferrer">
+          <a
+            className="footer-direct"
+            href={defaultWaLink(ar)}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => trackWhatsappClick("footer_phone", { label: "Footer Phone WhatsApp" })}
+          >
             <span>{t("WhatsApp:", "واتساب:")}</span> <b dir="ltr">{PHONE_DISPLAY}</b>
           </a>
           <div className="footer-email-row">
-            <a className="footer-direct" href={mailtoLink(t("Video Project Inquiry", "استفسار عن مشروع فيديو"), "")}>
+            <a
+              className="footer-direct"
+              href={mailtoLink(t("Video Project Inquiry", "استفسار عن مشروع فيديو"), "")}
+              onClick={() => trackEmailAction("mailto")}
+            >
               <span>{t("Email:", "البريد:")}</span> <b dir="ltr">{EMAIL}</b>
             </a>
             <button type="button" className="copy-pill" onClick={copyEmail}>
@@ -56,7 +68,13 @@ export default function SiteFooter({ ar = false }) {
         </div>
 
         <div className="footer-actions">
-          <a className="btn primary footer-cta" href={defaultWaLink(ar)} target="_blank" rel="noreferrer">
+          <a
+            className="btn primary footer-cta"
+            href={defaultWaLink(ar)}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => trackWhatsappClick("footer_cta", { label: "Footer Start WhatsApp" })}
+          >
             {t("Start on WhatsApp", "ابدأ على واتساب")}
           </a>
           {BOOKING_URL && (

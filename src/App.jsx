@@ -1,10 +1,10 @@
-import { BrowserRouter, Routes, Route, Navigate, Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from "react-router-dom";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { ADMIN_EMAIL } from "./firebase-meta";
 import Home from "./pages/Home";
 import pageMetadata from "./page-metadata.json";
 import { consumeOwnerRedirect, startOwnerAutoSignIn } from "./ownerTools";
-import { startHeartbeat, startSessionClock, setTrackingOptOut } from "./analytics";
+import { startHeartbeat, startSessionClock, startScrollTracking, setTrackingOptOut, trackWhatsappClick } from "./analytics";
 
 const Works = lazy(() => import("./pages/Works"));
 const IndustryPage = lazy(() => import("./pages/IndustryPage"));
@@ -42,52 +42,8 @@ export function SiteNav({ ar = false }) {
   );
 }
 
-function Nav() {
-  return (
-    <header className="nav">
-      <Link to="/" className="brand">
-        <img src="/logo.webp" alt="Mohamed Kbany" />
-        <span>MOHAMED KBANY</span>
-      </Link>
-      <nav>
-        <NavLink to="/" end>Home</NavLink>
-        <NavLink to="/works">Works</NavLink>
-        <NavLink to="/works/ai">AI</NavLink>
-        <NavLink to="/works/motion">Motion</NavLink>
-        <NavLink to="/works/editing">Editing</NavLink>
-        <NavLink to="/works/tv">TV &amp; Broadcast</NavLink>
-        <a className="cta" href={WA} target="_blank" rel="noreferrer">Let's Talk</a>
-      </nav>
-    </header>
-  );
-}
-
-function Footer() {
-  return (
-    <footer className="footer">
-      <div className="footer-cols">
-        <div>
-          <h4>Quick Links</h4>
-          <Link to="/">Home</Link>
-          <Link to="/works">Works</Link>
-          <Link to="/works/ai">Ai Works</Link>
-          <Link to="/works/motion">Motion Works</Link>
-          <Link to="/works/editing">Editing Works</Link>
-          <Link to="/works/tv">Tv Works</Link>
-        </div>
-        <div>
-          <h4>Get in Touch</h4>
-          <p>Available for freelance &amp; collaborations</p>
-          <a className="cta" href={WA} target="_blank" rel="noreferrer">Contact Me</a>
-        </div>
-      </div>
-      <p className="copy">© 2026 Mohamed Kbany. All rights reserved.</p>
-    </footer>
-  );
-}
-
 function WhatsAppFloat() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [ar, setAr] = useState(() => {
     try { return document.documentElement.dir === "rtl" || localStorage.getItem("mk_language") === "ar"; } catch { return false; }
   });
@@ -98,7 +54,11 @@ function WhatsAppFloat() {
     return () => window.removeEventListener("mk-lang", sync);
   }, []);
   const cat = (pathname.match(/^\/(?:ar\/)?works\/([a-z]+)/) || [])[1];
-  const ind = (pathname.match(/^\/(?:ar\/)?industries\/([a-z]+)/) || [])[1];
+  const indFromPath = (pathname.match(/^\/(?:ar\/)?industries\/([a-z]+)/) || [])[1];
+  const indFromQuery = (() => {
+    try { return new URLSearchParams(search).get("sector") || ""; } catch { return ""; }
+  })();
+  const ind = indFromPath || indFromQuery;
   const namesEn = { ai: "AI video", motion: "motion graphics", editing: "video editing", tv: "TV ad" };
   const namesAr = { ai: "إعلانات الذكاء الاصطناعي", motion: "الموشن جرافيك", editing: "مونتاج الفيديو", tv: "الإعلانات التلفزيونية" };
   const indEn = { perfume: "perfume", pharmacy: "pharmacy", occasions: "Gulf National Days & seasonal", trends: "social media trends", beauty: "beauty & skincare", fashion: "fashion", sports: "sports", electronics: "electronics", food: "food & drinks", ugc: "AI UGC" };
@@ -106,8 +66,8 @@ function WhatsAppFloat() {
   const href = ind && indEn[ind]
     ? `https://wa.me/201025510624?text=${encodeURIComponent(
         ar
-          ? `مرحباً محمد! شفت صفحة إعلانات ${indAr[ind]} على موقعك وعايز نعمل إعلان لبراندنا.`
-          : `Hello! I saw your ${indEn[ind]} video ads page and I'd love an ad for my brand.`
+          ? `مرحباً محمد! شفت أعمال إعلانات ${indAr[ind]} على موقعك وعايز نعمل إعلان لبراندنا.`
+          : `Hello! I saw your ${indEn[ind]} video ads on your portfolio and I'd love an ad for my brand.`
       )}`
     : cat && namesEn[cat]
       ? `https://wa.me/201025510624?text=${encodeURIComponent(
@@ -119,14 +79,21 @@ function WhatsAppFloat() {
         ? `https://wa.me/201025510624?text=${encodeURIComponent("مرحباً محمد! مهتم بخدمات إعلانات الفيديو والمونتاج والذكاء الاصطناعي.")}`
         : WA;
   return (
-    <a className="wa-float" href={href} target="_blank" rel="noreferrer" aria-label={ar ? "تواصل عبر واتساب" : "Chat on WhatsApp"}>
+    <a
+      className="wa-float"
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={ar ? "تواصل عبر واتساب" : "Chat on WhatsApp"}
+      onClick={() => trackWhatsappClick("float_wa", { sector: ind || "", label: ind ? (ar ? indAr[ind] : indEn[ind]) : cat || "home" })}
+    >
       <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.2-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.5-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9 1-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.5.5c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.3 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.4.1.1.1.7-.1 1.3z"/></svg>
       <span className="wa-label">{ar ? "واتساب" : "WhatsApp"}</span>
     </a>
   );
 }
 
-export { WA, Nav, Footer, WhatsAppFloat };
+export { WA, WhatsAppFloat };
 
 export const ADMIN_HOST = "mk-admin-7f3a9c.vercel.app";
 const isAdminHost = window.location.hostname === ADMIN_HOST;
@@ -277,6 +244,7 @@ export default function App() {
         if (q.get("track") === "1" && !owner) setTrackingOptOut(false);
         startHeartbeat();
         startSessionClock();
+        startScrollTracking();
       })
       .catch(() => {
         if (active) setAuthReady(true);

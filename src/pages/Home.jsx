@@ -1,11 +1,12 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { CV_DOC } from "../firebase-meta";
-import { trackVisit, trackCvDownload, trackLogoOpen, trackVideoPlay } from "../analytics";
+import { trackVisit, trackCvDownload, trackLogoOpen, trackVideoPlay, trackSectorOpen, trackWhatsappClick, trackShowreelEvent, getActiveCampaign } from "../analytics";
+import { initClarity } from "../clarity";
 import { ytId, opt } from "../youtube";
 import { SiteNav } from "../App";
 import { useOwner } from "../ownerTools";
-import { INDUSTRIES, ORDER_DOC_ID, industryOrder, sectorList } from "../sectors";
+import { INDUSTRIES, ORDER_DOC_ID, SITE_CONFIG_DOC_ID, industryOrder, normalizeVideoDoc, sectorList } from "../sectors";
 import { SERVICE_ITEMS, waLink } from "../siteConfig";
 import {
   getCachedVideos,
@@ -17,6 +18,7 @@ import {
 import homeFaq from "../homeFaq.json";
 import VideoThumb from "../components/VideoThumb";
 import ProcessPackages from "../components/ProcessPackages";
+import QuickBriefBuilder from "../components/QuickBriefBuilder";
 import FaqStrip from "../components/FaqStrip";
 import DirectContact from "../components/DirectContact";
 import SiteFooter from "../components/SiteFooter";
@@ -107,30 +109,28 @@ const SHOWREEL_POSTER = "https://res.cloudinary.com/vgnnxs1g/image/upload/f_auto
 
 function processVideoDocs(docs) {
   const orderDoc = docs.find((d) => d.id === ORDER_DOC_ID) || {};
+  const siteConfig = docs.find((d) => d.id === SITE_CONFIG_DOC_ID) || {};
   const raw = docs.filter((v) => !v.id.startsWith("_"));
-  const all = raw
-    .filter((v) => !v.deleted)
-    .map((v) =>
-      v.id === "OHkdV3yEbsNBHUsfCDXW"
-        ? { ...v, url: "https://res.cloudinary.com/m6ukdjvl/video/upload/v1795649072/1-virone-ad23.mp4" }
-        : v
-    );
+  const all = raw.filter((v) => !v.deleted).map(normalizeVideoDoc);
   const home = all.filter((v) => v.category === "home").sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const ad23 = all.find((v) => v.id === "OHkdV3yEbsNBHUsfCDXW");
   if (ad23) home.splice(4, 0, { ...ad23, id: "home-ad23-selfhost", category: "home" });
   const pinned = home.filter((v) => ytId(v.url) === "po4fm-j5pt8").slice(0, 1);
   const rest = home.filter((v) => !pinned.includes(v));
-  for (let i = rest.length - 1; i > 0; i--) {
+  // Keep top 6 vertical home cards in deliberate curated order; only shuffle the tail.
+  const topSix = rest.slice(0, 6);
+  const tail = rest.slice(6);
+  for (let i = tail.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [rest[i], rest[j]] = [rest[j], rest[i]];
+    [tail[i], tail[j]] = [tail[j], tail[i]];
   }
-  return { orderDoc, raw, all, home, homeVids: [...pinned, ...rest] };
+  return { orderDoc, siteConfig, raw, all, home, homeVids: [...pinned, ...topSix, ...tail] };
 }
 
 // The showreel autoplays immediately and unlocks sound synchronously on the first
 // browser-accepted gesture. It keeps playing smoothly while scrolling the homepage
 // and pauses/mutes immediately whenever any portfolio video is opened.
-function ShowreelBox({ ar, videoOpen = false }) {
+function ShowreelBox({ ar, videoOpen = false, src = SHOWREEL_SRC, poster = SHOWREEL_POSTER }) {
   const videoRef = useRef(null);
   const [muted, setMuted] = useState(true);
   const mutedRef = useRef(true);
@@ -272,7 +272,19 @@ function ShowreelBox({ ar, videoOpen = false }) {
     userChose.current = true;
     const next = !mutedRef.current;
     applySound(next);
-    if (!next) el.play().catch(() => {});
+    if (!next) {
+      trackShowreelEvent("unmute");
+      el.play().catch(() => {});
+    }
+  }
+
+  function handleTimeUpdate(e) {
+    const el = e.currentTarget;
+    if (!el || !el.duration || el.duration < 5) return;
+    const pct = (el.currentTime / el.duration) * 100;
+    if (pct >= 25) trackShowreelEvent("progress_25");
+    if (pct >= 50) trackShowreelEvent("progress_50");
+    if (pct >= 92) trackShowreelEvent("progress_100");
   }
 
   return (
@@ -280,8 +292,8 @@ function ShowreelBox({ ar, videoOpen = false }) {
       <video
         ref={videoRef}
         className="showreel-video"
-        src={SHOWREEL_SRC}
-        poster={SHOWREEL_POSTER}
+        src={src || SHOWREEL_SRC}
+        poster={poster || SHOWREEL_POSTER}
         muted={muted || videoOpen}
         autoPlay={!videoOpen}
         loop
@@ -289,6 +301,7 @@ function ShowreelBox({ ar, videoOpen = false }) {
         disableRemotePlayback
         preload="metadata"
         aria-label={ar ? "ريل محمد قباني" : "Mohamed Kbany showreel"}
+        onTimeUpdate={handleTimeUpdate}
         onClick={toggleSound}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSound(e); } }}
         role="button"
@@ -341,6 +354,7 @@ export default function Home({ ar: arPage = false }) {
   }, []);
 
   const [savedOrder, setSavedOrder] = useState(() => initialProcessed?.orderDoc || {});
+  const [siteConfig, setSiteConfig] = useState(() => initialProcessed?.siteConfig || {});
   const [homeVids, setHomeVids] = useState(() => initialProcessed?.homeVids || []);
   const [homeBase, setHomeBase] = useState(() => initialProcessed?.home || []);
   const [allRaw, setAllRaw] = useState(() => initialProcessed?.raw || []);
@@ -379,10 +393,13 @@ export default function Home({ ar: arPage = false }) {
   function applyDocs(docs) {
     const p = processVideoDocs(docs);
     setSavedOrder(p.orderDoc);
+    setSiteConfig(p.siteConfig);
     setAllRaw(p.raw);
     setLibrary(p.all);
     setHomeBase(p.home);
     setHomeVids(p.homeVids);
+    const camp = getActiveCampaign();
+    initClarity(p.siteConfig?.clarityId, { lang: ar ? "ar" : "en", client: camp.clientTag || camp.utmCampaign || "" });
   }
 
   function loadHome(force = false) {
@@ -499,10 +516,23 @@ export default function Home({ ar: arPage = false }) {
   }, [servicesIn]);
 
   function openSectorModal(key) {
+    const found = INDUSTRIES.find((x) => x.key === key);
+    trackSectorOpen(key, found ? (ar ? found.ar : found.en) : key);
     setSector(key);
     setSectorVideo(null);
     setDraftOrder(null);
     setOrderMsg("");
+  }
+
+  function scrollToSection(id) {
+    return (e) => {
+      e.preventDefault();
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (window.location.hash !== `#${id}`) {
+        window.history.replaceState(null, "", `${ar ? "/ar" : "/"}#${id}`);
+      }
+    };
   }
 
   const stripList = ownerMode ? homeBase : homeVids;
@@ -577,9 +607,14 @@ export default function Home({ ar: arPage = false }) {
               {t("Choose your industry. Find relevant work.", "اختر مجال نشاطك، ثم اختر طريقة التنفيذ.")}
             </p>
             <div className="intro-actions">
-              <a className="btn primary" href="#existing">{t("Explore work ↓", "استكشف الأعمال ↓")}</a>
+              <a className="btn primary" href="#brief" onClick={scrollToSection("brief")}>
+                {t("Request Your Ad (15s Brief)", "اطلب إعلانك (بريف 15 ثانية)")}
+              </a>
+              <a className="btn" href="#existing" onClick={scrollToSection("existing")}>
+                {t("Explore work ↓", "استكشف الأعمال ↓")}
+              </a>
               <a
-                className="btn"
+                className="btn cv-btn"
                 href="/mohamed_kbany.pdf"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -591,6 +626,8 @@ export default function Home({ ar: arPage = false }) {
             <ShowreelBox
               ar={ar}
               videoOpen={Boolean(homePlaying || sectorVideo || playing)}
+              src={siteConfig.showreelUrl || SHOWREEL_SRC}
+              poster={siteConfig.showreelPoster || SHOWREEL_POSTER}
             />
             <div className="svc-gate">
               {GATE_SERVICES.map((s) => {
@@ -718,6 +755,8 @@ export default function Home({ ar: arPage = false }) {
 
         <ProcessPackages ar={ar} />
 
+        <QuickBriefBuilder ar={ar} />
+
         <FaqStrip items={homeFaq} ar={ar} />
 
         <DirectContact ar={ar} />
@@ -828,7 +867,13 @@ export default function Home({ ar: arPage = false }) {
             </div>
 
             <div className="modal-cta-bar">
-              <a className="btn primary" href={sectorWaHref} target="_blank" rel="noreferrer">
+              <a
+                className="btn primary"
+                href={sectorWaHref}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => trackWhatsappClick("sector_modal", { sector, label: currentSectorLabel })}
+              >
                 {t(`Request a ${currentSectorLabel} Ad`, `اطلب إعلان لمجال ${currentSectorLabel}`)}
               </a>
               <Link className="btn" to={`${prefix}/industries/${sector}`} onClick={() => setSector(null)}>
@@ -903,7 +948,13 @@ export default function Home({ ar: arPage = false }) {
             </div>
 
             <div className="modal-cta-bar">
-              <a className="btn primary" href={brandWaHref} target="_blank" rel="noreferrer">
+              <a
+                className="btn primary"
+                href={brandWaHref}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => trackWhatsappClick("brand_modal", { brandName: brand.name || "" })}
+              >
                 {t(`Want work like ${brand.name}?`, `عايز شغل مشابه لـ ${brand.name}؟`)}
               </a>
               <Link className="btn" to={`${prefix}/works`} onClick={() => setBrand(null)}>

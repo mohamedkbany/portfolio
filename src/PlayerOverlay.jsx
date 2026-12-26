@@ -1,7 +1,7 @@
 import { playbackStep } from "./traffic-policy";
 import { useEffect, useRef, useState } from "react";
 import { ytId, thumb, thumbFallback } from "./youtube";
-import { trackWatch, setWatchFlush, beaconEvent, trackMeasuredView, trackVideoOpen } from "./analytics";
+import { trackWatch, setWatchFlush, beaconEvent, trackMeasuredView, trackVideoOpen, trackWhatsappClick } from "./analytics";
 import { defaultWaLink, waLink } from "./siteConfig";
 
 let apiPromise = null;
@@ -19,6 +19,13 @@ function loadYT() {
 }
 
 const isMp4Url = (u) => /\.mp4(\?|$)/i.test(u || "");
+
+const CAT_BADGE = {
+  ai: { ar: "AI واقعي", en: "AI Production" },
+  motion: { ar: "موشن جرافيك", en: "Motion Graphics" },
+  editing: { ar: "مونتاج", en: "Video Editing" },
+  tv: { ar: "إعلان TV", en: "TV & Broadcast" },
+};
 
 export default function PlayerOverlay({
   video,
@@ -290,6 +297,9 @@ export default function PlayerOverlay({
       >
         <div className="lightbox-head">
           <div className="lightbox-title-wrap">
+            {video.category && CAT_BADGE[video.category] && (
+              <span className="player-cat-pill">{ar ? CAT_BADGE[video.category].ar : CAT_BADGE[video.category].en}</span>
+            )}
             {video.title ? <p className="lightbox-title">{video.title}</p> : <span className="lightbox-title" />}
           </div>
           <div className="player-actions">
@@ -350,7 +360,13 @@ export default function PlayerOverlay({
                 <p className="ended-contact-line">
                   {ar ? "عجبك اللي شفته؟ خلينا نعمل حاجة لبراندك." : "Like what you saw? Let's create yours."}
                 </p>
-                <a className="cta ended-cta ended-wa-cta" href={waSimilar} target="_blank" rel="noreferrer">
+                <a
+                  className="cta ended-cta ended-wa-cta"
+                  href={waSimilar}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => trackWhatsappClick("player_endcard", { videoId: video.id || video.url, title: video.title || "" })}
+                >
                   <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
                     <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.2-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.5-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9 1-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.5.5c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.3 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.4.1.1.1.7-.1 1.3z"/>
                   </svg>
@@ -399,7 +415,13 @@ export default function PlayerOverlay({
               </button>
             </div>
           )}
-          <a className="dock-wa" href={waSimilar} target="_blank" rel="noreferrer">
+          <a
+            className="dock-wa"
+            href={waSimilar}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => trackWhatsappClick("player_dock", { videoId: video.id || video.url, title: video.title || "" })}
+          >
             <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
               <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.2 1.2-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.5-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9 1-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.5.5c-.2.2-.3.4-.1.7.2.3.8 1.4 1.8 2.2 1.3 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.4.1.1.1.7-.1 1.3z"/>
             </svg>

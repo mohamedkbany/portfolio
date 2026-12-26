@@ -1,9 +1,10 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { trackVisit, trackVideoPlay } from "../analytics";
+import { trackVisit, trackVideoPlay, trackWhatsappClick, getActiveCampaign } from "../analytics";
+import { initClarity } from "../clarity";
 import { thumb, embedUrl } from "../youtube";
 import { SiteNav } from "../App";
-import { INDUSTRIES, ORDER_DOC_ID, sectorList } from "../sectors";
+import { INDUSTRIES, ORDER_DOC_ID, SITE_CONFIG_DOC_ID, normalizeVideoDoc, sectorList } from "../sectors";
 import { getCachedVideos, fetchVideosDocs } from "../dataCache";
 import { waLink } from "../siteConfig";
 import seoContent from "../seoContent.json";
@@ -15,15 +16,12 @@ const PlayerOverlay = lazy(() => import("../PlayerOverlay"));
 
 function parseDocs(docs) {
   const orderDoc = docs.find((d) => d.id === ORDER_DOC_ID) || {};
+  const siteConfig = docs.find((d) => d.id === SITE_CONFIG_DOC_ID) || {};
   const all = docs
     .filter((v) => !v.id.startsWith("_") && !v.deleted)
-    .map((v) =>
-      v.id === "OHkdV3yEbsNBHUsfCDXW"
-        ? { ...v, url: "https://res.cloudinary.com/m6ukdjvl/video/upload/v1795649072/1-virone-ad23.mp4" }
-        : v
-    )
+    .map(normalizeVideoDoc)
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  return { orderDoc, all };
+  return { orderDoc, siteConfig, all };
 }
 
 export default function IndustryPage({ ar = false }) {
@@ -62,6 +60,8 @@ export default function IndustryPage({ ar = false }) {
         const p = parseDocs(docs);
         setSavedOrder(p.orderDoc);
         setVideos(p.all);
+        const camp = getActiveCampaign();
+        initClarity(p.siteConfig?.clarityId, { lang: ar ? "ar" : "en", industry: key, client: camp.clientTag || camp.utmCampaign || "" });
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -153,7 +153,13 @@ export default function IndustryPage({ ar = false }) {
         <h1>{copy.h1}</h1>
         <p className="works-intro">{copy.subtitle}</p>
         <div className="industry-hero-actions">
-          <a className="btn primary" href={waLink(copy.waMsg)} target="_blank" rel="noreferrer">
+          <a
+            className="btn primary"
+            href={waLink(copy.waMsg)}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => trackWhatsappClick("industry_hero", { sector: key, label: copy.name })}
+          >
             {copy.cta}
           </a>
           <Link className="btn" to={`${prefix}/works`}>
@@ -197,7 +203,13 @@ export default function IndustryPage({ ar = false }) {
               <li key={i}>{h}</li>
             ))}
           </ul>
-          <a className="btn primary industry-mid-cta" href={waLink(copy.waMsg)} target="_blank" rel="noreferrer">
+          <a
+            className="btn primary industry-mid-cta"
+            href={waLink(copy.waMsg)}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => trackWhatsappClick("industry_mid", { sector: key, label: copy.name })}
+          >
             {copy.cta}
           </a>
         </section>
