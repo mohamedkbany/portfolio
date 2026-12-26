@@ -1927,6 +1927,11 @@ body.modal-open .wa-float { display: none; }
 .dash[dir="rtl"] .side { border-right: none; border-left: 1px solid #1a1a26; }
 .dash[dir="rtl"] .side-btn { text-align: right; }
 .dash-main { max-width: 1120px; }
+.today-panel .cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.today-panel .card strong { font-size: 28px; }
+.dash[dir="rtl"] .card.live em { right: auto; left: 12px; }
+@media (max-width: 1050px) { .today-panel .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .today-panel .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .side-brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .side-brand-row h2 { margin-bottom: 0; }
 .lang-mini { padding: 4px 10px; font-size: 11.5px; border-radius: 8px; }

@@ -410,7 +410,7 @@ export default function LeadsAnalyticsView({ events, videos, logos, cvViews, ref
             ["all", t("All Visitors", "الكل")],
             ["hot", `🔥 ${t("Hot Leads", "الساخنون فقط")} (${hotCount})`],
             ["wa", `💬 ${t("WhatsApp / Brief", "واتساب / بريف")}`],
-            ["gulf", `🇸🇦🇦🇪🇶🇦 ${t("Gulf Markets", "دول الخليج")}`],
+            ["gulf", `🌍 ${t("Gulf Markets", "دول الخليج")}`],
             ["client", `🎯 ${t("Client Links", "روابط العملاء")}`],
           ].map(([k, lbl]) => (
             <button
