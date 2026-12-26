@@ -6,6 +6,21 @@ import { isLikelyBot, sendPhonePush } from "./pushNotify";
 
 const PROD_HOST = "mohamedkbany.vercel.app";
 
+// ?testpush=1 lets the owner run a one-time end-to-end live test from his own phone/PC
+// WITHOUT removing his permanent mk_optout exclusion or saved ownerIps!
+let liveTestMode = false;
+try {
+  const q0 = new URLSearchParams(window.location.search);
+  if (q0.get("testpush") === "1") {
+    liveTestMode = true;
+    sessionStorage.removeItem("mk_visited");
+    sessionStorage.removeItem("mk_optout_session");
+    q0.delete("testpush");
+    const clean = window.location.pathname + (q0.toString() ? "?" + q0.toString() : "") + window.location.hash;
+    window.history.replaceState(null, "", clean);
+  }
+} catch {}
+
 function readOptOutCookie() {
   try {
     return /(?:^|;\s*)mk_optout=1(?:;|$)/.test(document.cookie || "");
@@ -50,10 +65,10 @@ function getPushConfig() {
 }
 
 function triggerPhonePush(payload) {
-  if (trackingDisabled() || isOwnerSession()) return;
+  if (trackingDisabled() || (!liveTestMode && isOwnerSession())) return;
   getPushConfig()
     .then((cfg) => {
-      if (trackingDisabled() || isOwnerSession()) return;
+      if (trackingDisabled() || (!liveTestMode && isOwnerSession())) return;
       sendPhonePush(cfg, payload);
     })
     .catch(() => {});
@@ -113,6 +128,7 @@ export function trackingDisabled() {
     if (typeof window === "undefined") return true;
     const host = window.location.hostname || "";
     if (window.location.pathname === "/owner-access" || host === "mk-admin-7f3a9c.vercel.app") return true;
+    if (liveTestMode) return false;
     // Never count or notify on localhost, local IPs, or Vercel preview branches (-git-).
     if (host !== PROD_HOST && !ownVisitsEnabled()) return true;
     // Never count automated browsers, AI agents, headless crawlers, or link-preview bots.
@@ -309,7 +325,7 @@ export function notify(type, title, message, icon, extra = {}) {
   const page = window.location.pathname;
   const vid = visitorId();
   getFbReady().then(({ db, fs }) => {
-    if (trackingDisabled() || isOwnerSession()) return;
+    if (trackingDisabled() || (!liveTestMode && isOwnerSession())) return;
     return fs.addDoc(fs.collection(db, "notifications"), {
       type,
       title,
@@ -342,7 +358,7 @@ export function trackVisit() {
     // Auto-exclude owner's registered IPs (home Wi-Fi, phone, PC) even in Incognito or WhatsApp browser.
     const ownerIps = Array.isArray(pushCfg?.ownerIps) ? pushCfg.ownerIps : [];
     const ipGuardOn = pushCfg?.excludeOwnerIps !== false;
-    if (ipGuardOn && geo.ip && ownerIps.includes(geo.ip) && !ownVisitsEnabled()) {
+    if (!liveTestMode && ipGuardOn && geo.ip && ownerIps.includes(geo.ip) && !ownVisitsEnabled()) {
       try { sessionStorage.setItem("mk_optout_session", "1"); } catch {}
       return;
     }

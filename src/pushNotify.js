@@ -1,5 +1,5 @@
-// Instant 24/7 phone push notifications (works even when the browser & admin app are closed)
-// via ntfy.sh (Android & iOS free native app) + optional Vercel /api/notify (Telegram/server-side)
+// Instant 24/7 phone push notifications via same-origin Vercel /api/notify relay
+// (zero CORS, zero iOS Safari keepalive drops, zero mobile ISP blocking)
 // + native OS Browser/PWA notifications when Admin is open/installed.
 
 const ADMIN_URL = "https://mk-admin-7f3a9c.vercel.app";
@@ -10,7 +10,10 @@ export function isLikelyBot() {
     if (navigator.webdriver) return true;
     const ua = navigator.userAgent || "";
     if (!ua) return true;
-    return /bot|crawl|spider|slurp|facebookexternalhit|facebot|whatsapp|slackbot|telegrambot|discordbot|linkedinbot|twitterbot|applebot|googlebot|bingbot|lighthouse|headlesschrome|prerender|phantomjs|puppeteer|playwright/i.test(
+    // Note: /^WhatsApp\// catches WhatsApp's non-browser link-preview scraper ONLY,
+    // without blocking real human visitors using WhatsApp's in-app browser (which starts with Mozilla/).
+    if (/^WhatsApp\//i.test(ua)) return true;
+    return /bot|crawl|spider|slurp|facebookexternalhit|facebot|slackbot|telegrambot|discordbot|linkedinbot|twitterbot|applebot|googlebot|bingbot|lighthouse|headlesschrome|prerender|phantomjs|puppeteer|playwright/i.test(
       ua
     );
   } catch {
@@ -36,6 +39,7 @@ export function generateSecretTopic() {
 }
 
 export function shouldSendPushKind(cfg, kind) {
+  if (kind === "test") return true;
   if (!cfg || !cfg.pushEnabled) return false;
   const map = {
     visit: cfg.pushVisits !== false,
@@ -52,41 +56,55 @@ export function shouldSendPushKind(cfg, kind) {
 export function sendPhonePush(cfg, { kind, title, message, priority = 3, tags = [] }) {
   try {
     if (isLikelyBot()) return;
-    const topic = String(cfg?.ntfyTopic || "").trim();
-    const canNtfy = shouldSendPushKind(cfg, kind) && isValidTopic(topic);
+    if (!shouldSendPushKind(cfg, kind)) return;
 
-    if (canNtfy) {
-      fetch("https://ntfy.sh", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          topic,
-          title: String(title || "Portfolio Alert").slice(0, 120),
-          message: String(message || "").slice(0, 500),
-          priority,
-          click: ADMIN_URL,
-          tags,
-        }),
-        keepalive: true,
-      }).catch(() => {});
+    const payload = {
+      kind,
+      title: String(title || "بورتفوليو محمد قباني").slice(0, 140),
+      message: String(message || "").slice(0, 500),
+      priority,
+      tags,
+    };
+
+    const onVercelSite =
+      typeof window !== "undefined" &&
+      (window.location.hostname === "mohamedkbany.vercel.app" ||
+        window.location.hostname.endsWith(".vercel.app"));
+
+    if (onVercelSite) {
+      // Primary: same-origin Vercel serverless relay (/api/notify) — 100% reliable on iOS Safari & Android!
+      const bodyStr = JSON.stringify(payload);
+      let beaconSent = false;
+      if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+        try {
+          beaconSent = navigator.sendBeacon("/api/notify", new Blob([bodyStr], { type: "text/plain;charset=UTF-8" }));
+        } catch {}
+      }
+      if (!beaconSent) {
+        fetch("/api/notify", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=UTF-8" },
+          body: bodyStr,
+          keepalive: true,
+        }).catch(() => {});
+      }
+      return;
     }
 
-    // Optional server-side relay on Vercel (for Telegram Bot or hidden NTFY_TOPIC env var).
-    if (
-      typeof window !== "undefined" &&
-      window.location.hostname === "mohamedkbany.vercel.app" &&
-      shouldSendPushKind(cfg, kind)
-    ) {
-      fetch("/api/notify", {
+    // Localhost fallback: direct simple-request POST to ntfy.sh (text/plain avoids CORS preflight).
+    const topic = String(cfg?.ntfyTopic || "").trim();
+    if (isValidTopic(topic)) {
+      fetch("https://ntfy.sh", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
         body: JSON.stringify({
-          kind,
-          title: String(title || "").slice(0, 120),
-          message: String(message || "").slice(0, 500),
+          topic,
+          title: payload.title,
+          message: payload.message || payload.title,
           priority,
+          click: ADMIN_URL,
+          ...(tags.length ? { tags } : {}),
         }),
-        keepalive: true,
       }).catch(() => {});
     }
   } catch {}
@@ -99,7 +117,7 @@ export async function sendTestPhonePush(topic) {
   }
   const res = await fetch("https://ntfy.sh", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "text/plain;charset=UTF-8" },
     body: JSON.stringify({
       topic: clean,
       title: "🔔 إشعار تجريبي — بورتفوليو قباني",

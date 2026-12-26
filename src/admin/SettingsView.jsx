@@ -36,6 +36,7 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
   const [noTrackCopied, setNoTrackCopied] = useState(false);
   const ownerIps = Array.isArray(siteConfig.ownerIps) ? siteConfig.ownerIps : [];
   const noTrackUrl = "https://mohamedkbany.vercel.app/ar?notrack=1";
+  const testPushUrl = "https://mohamedkbany.vercel.app/ar?testpush=1";
   const [osPerm, setOsPerm] = useState(() =>
     typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported"
   );
@@ -449,6 +450,14 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
             <button type="button" className="btn" disabled={busy} onClick={registerMyIpNow}>
               🛡 {t("Exclude Current Network IP", "استبعاد شبكة هذا الجهاز الآن")} ({ownerIps.length})
             </button>
+            <a
+              className="btn"
+              href={testPushUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              🧪 {t("Live Test Visit (Rings Phone Once)", "اختبار زيارة حية الآن (يرن على تليفونك مرة)")}
+            </a>
             {ownerIps.length > 0 && (
               <button type="button" className="btn danger" disabled={busy} onClick={clearOwnerIps}>
                 {t("Clear IPs", "مسح IPs")}
