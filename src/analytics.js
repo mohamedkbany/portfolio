@@ -1,5 +1,43 @@
 import { TRACKING_VERSION, VIEW_SECONDS, burstReason } from "./traffic-policy";
 import { ADMIN_EMAIL, CV_DOC, FB_PROJECT_ID, FB_API_KEY } from "./firebase-meta";
+import { SITE_CONFIG_DOC_ID } from "./sectors";
+import { getCachedVideos } from "./dataCache";
+import { sendPhonePush } from "./pushNotify";
+
+let pushConfigMem = null;
+let pushConfigPromise = null;
+
+function getPushConfig() {
+  if (pushConfigMem) return Promise.resolve(pushConfigMem);
+  try {
+    const cached = getCachedVideos();
+    const found = Array.isArray(cached) ? cached.find((d) => d.id === SITE_CONFIG_DOC_ID) : null;
+    if (found) {
+      pushConfigMem = found;
+      return Promise.resolve(found);
+    }
+  } catch {}
+  if (!pushConfigPromise) {
+    pushConfigPromise = getFbReady()
+      .then(({ db, fs }) => fs.getDoc(fs.doc(db, "videos", SITE_CONFIG_DOC_ID)))
+      .then((snap) => {
+        pushConfigMem = snap.exists() ? snap.data() : {};
+        return pushConfigMem;
+      })
+      .catch(() => ({}));
+  }
+  return pushConfigPromise;
+}
+
+function triggerPhonePush(payload) {
+  if (trackingDisabled() || isOwnerSession()) return;
+  getPushConfig()
+    .then((cfg) => {
+      if (trackingDisabled() || isOwnerSession()) return;
+      sendPhonePush(cfg, payload);
+    })
+    .catch(() => {});
+}
 
 // Honor ?notrack=1 / ?track=1 at module load, before any component effect runs,
 // so even the very first page view of a notrack link is never recorded.
@@ -104,7 +142,16 @@ export function trackVideoOpen(v) {
 export function trackMeasuredView(v, seconds, playbackId) {
   if (trackingDisabled() || seconds < VIEW_SECONDS || !v.id) return;
   logEvent("video_view", { videoId: v.id, title: v.title || "", category: v.category || "", measuredSeconds: Math.floor(seconds), playbackId });
-  if (!trafficState().quarantined) notify("video_view", "Video viewed", `Measured playback: ${v.title || "video"}`, "▶", { videoId: v.id, title: v.title || "" });
+  if (!trafficState().quarantined) {
+    notify("video_view", "Video viewed", `Measured playback: ${v.title || "video"}`, "▶", { videoId: v.id, title: v.title || "" });
+    triggerPhonePush({
+      kind: "video_view",
+      title: `▶ مشاهدة فيديو: ${v.title || "فيديو"}`,
+      message: `تمت مشاهدة أكثر من 5 ثوانٍ في قسم ${v.category || "الأعمال"}`,
+      priority: 3,
+      tags: ["arrow_forward"],
+    });
+  }
 }
 
 // Device type and traffic source, read from the browser. No network needed.
@@ -238,11 +285,13 @@ export function trackVisit() {
   Promise.all([
     getFbReady().catch(() => null),
     resolveGeo().catch(() => ({})),
-  ]).then(([fb, geo]) => {
+    getPushConfig().catch(() => ({})),
+  ]).then(([fb, geo, pushCfg]) => {
     if (!fb || trackingDisabled()) return;
     logEvent("visit", { ...base, ...geo });
     const where = geo.country ? ` · ${geo.country}${geo.city ? ` (${geo.city})` : ""}` : "";
     const clientName = base.clientTag || base.utmCampaign || "";
+    const srcText = base.source && base.source !== "direct" ? ` · من ${base.source}` : "";
     if (clientName) {
       notify(
         "client_visit",
@@ -251,8 +300,22 @@ export function trackVisit() {
         "🎯",
         { clientTag: clientName, country: geo.country || "", city: geo.city || "", device: base.device || "" }
       );
+      sendPhonePush(pushCfg, {
+        kind: "client_visit",
+        title: `🎯 العميل ${clientName} فتح البورتفوليو!`,
+        message: `${window.location.pathname}${where} · ${base.device}${base.os ? ` (${base.os})` : ""}${srcText}`,
+        priority: 4,
+        tags: ["dart"],
+      });
     } else {
       notify("visit", "New visit", `New visit on ${window.location.pathname}${where} · ${base.device}`, "👁");
+      sendPhonePush(pushCfg, {
+        kind: "visit",
+        title: `👁 زيارة جديدة${geo.country ? ` · ${geo.country}` : ""}`,
+        message: `${window.location.pathname}${geo.city ? ` (${geo.city})` : ""} · ${base.device}${base.os ? ` (${base.os})` : ""}${srcText}`,
+        priority: 3,
+        tags: ["eyes"],
+      });
     }
   });
 }
@@ -356,6 +419,13 @@ export function trackCvDownload() {
   }).catch(() => {});
   logEvent("cv_download");
   notify("cv", "CV Download", "Someone downloaded your CV.", "\u{1F4C4}");
+  triggerPhonePush({
+    kind: "cv",
+    title: "📄 تحميل السيرة الذاتية (CV)",
+    message: `شخص حمّل ملف الـ CV من صفحة ${window.location.pathname}`,
+    priority: 4,
+    tags: ["page_facing_up"],
+  });
 }
 
 export function trackWatch(v, seconds, completed, followed) {
@@ -392,6 +462,13 @@ export function trackWhatsappClick(source, meta = {}) {
   beaconEvent("whatsapp_click", cleanMeta);
   const detail = cleanMeta.title || cleanMeta.label || cleanMeta.brandName || cleanMeta.sector || cleanMeta.packageKey || cleanMeta.source;
   notify("whatsapp", "WhatsApp Click", `Clicked WhatsApp (${detail})`, "💬", cleanMeta);
+  triggerPhonePush({
+    kind: "whatsapp",
+    title: "💬 عميل ضغط على واتساب!",
+    message: `المصدر: ${detail} · صفحة ${window.location.pathname}`,
+    priority: 4,
+    tags: ["speech_balloon"],
+  });
 }
 
 export function trackPackageClick(packageKey, title = "") {
@@ -432,6 +509,13 @@ export function trackBriefSubmit(brief) {
   beaconEvent("brief_submitted", payload);
   const summary = `${payload.industryLabel || payload.industry} · ${payload.serviceLabel || payload.service} · ${payload.marketLabel || payload.market}${payload.brandName ? ` (${payload.brandName})` : ""}`;
   notify("brief", "🔥 New Project Brief", summary, "🔥", payload);
+  triggerPhonePush({
+    kind: "brief",
+    title: "🔥 بريف مشروع جديد!",
+    message: `${summary}${payload.notes ? `\nملاحظة: ${payload.notes}` : ""}`,
+    priority: 5,
+    tags: ["fire"],
+  });
 }
 
 let scrollWatcherAttached = false;

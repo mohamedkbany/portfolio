@@ -1,4 +1,4 @@
-const CACHE = "kbany-pwa-v1";
+const CACHE = "kbany-pwa-v2";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -15,7 +15,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET") return;
   // Never cache analytics/auth/API traffic
-  if (url.hostname.includes("googleapis.com") || url.hostname.includes("firebase") || url.hostname.includes("cloudinary") || url.hostname.includes("youtube")) return;
+  if (url.pathname.startsWith("/api/") || url.hostname.includes("googleapis.com") || url.hostname.includes("firebase") || url.hostname.includes("cloudinary") || url.hostname.includes("youtube") || url.hostname.includes("ntfy.sh")) return;
 
   if (e.request.mode === "navigate") {
     // Network-first for pages so updates show immediately
@@ -41,4 +41,17 @@ self.addEventListener("fetch", (e) => {
       }))
     );
   }
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const targetUrl = (e.notification && e.notification.data && e.notification.data.url) || "/";
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ("focus" in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+    })
+  );
 });

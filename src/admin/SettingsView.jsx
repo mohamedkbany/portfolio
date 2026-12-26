@@ -2,7 +2,15 @@ import { useState } from "react";
 import { db, CV_DOC } from "../firebase";
 import { doc, setDoc, updateDoc, deleteField, serverTimestamp } from "firebase/firestore";
 import { SITE_CONFIG_DOC_ID } from "../sectors";
+import { copyText } from "../siteConfig";
 import { invalidateVideosCache } from "../dataCache";
+import {
+  generateSecretTopic,
+  isValidTopic,
+  requestOsNotificationPermission,
+  sendTestPhonePush,
+  showOsNotification,
+} from "../pushNotify";
 
 const CV_MAX_BYTES = 700 * 1024;
 
@@ -14,10 +22,103 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
   const [clarityId, setClarityId] = useState(siteConfig.clarityId || "");
   const [showreelUrl, setShowreelUrl] = useState(siteConfig.showreelUrl || "");
   const [showreelPoster, setShowreelPoster] = useState(siteConfig.showreelPoster || "");
+  const [pushEnabled, setPushEnabled] = useState(Boolean(siteConfig.pushEnabled));
+  const [ntfyTopic, setNtfyTopic] = useState(() => siteConfig.ntfyTopic || generateSecretTopic());
+  const [pushVisits, setPushVisits] = useState(siteConfig.pushVisits !== false);
+  const [pushClientLinks, setPushClientLinks] = useState(siteConfig.pushClientLinks !== false);
+  const [pushWhatsapp, setPushWhatsapp] = useState(siteConfig.pushWhatsapp !== false);
+  const [pushBriefs, setPushBriefs] = useState(siteConfig.pushBriefs !== false);
+  const [pushCv, setPushCv] = useState(siteConfig.pushCv !== false);
+  const [pushViews, setPushViews] = useState(siteConfig.pushViews === true);
+  const [topicCopied, setTopicCopied] = useState(false);
+  const [osPerm, setOsPerm] = useState(() =>
+    typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported"
+  );
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const stored = !!(cv && cv.fileData);
+
+  async function savePhonePush(e) {
+    e.preventDefault();
+    const cleanTopic = ntfyTopic.trim();
+    if (pushEnabled && !isValidTopic(cleanTopic)) {
+      setMsg(
+        t(
+          "Channel name must be 6–64 English letters, numbers, - or _.",
+          "اسم القناة يجب أن يكون 6 إلى 64 حرف/رقم إنجليزي فقط (بدون مسافات)."
+        )
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      await setDoc(
+        doc(db, "videos", SITE_CONFIG_DOC_ID),
+        {
+          category: "_config",
+          pushEnabled,
+          ntfyTopic: cleanTopic,
+          pushVisits,
+          pushClientLinks,
+          pushWhatsapp,
+          pushBriefs,
+          pushCv,
+          pushViews,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+      invalidateVideosCache();
+      setMsg(
+        pushEnabled
+          ? t(
+              "Phone lock-screen alerts saved & active! Now click 'Send Test Alert' to verify on your phone.",
+              "تم حفظ وتفعيل إشعارات الهاتف الفورية! اضغط «أرسل إشعار تجريبي لهاتفي» للتأكد."
+            )
+          : t("Phone push alerts paused.", "تم إيقاف إشعارات الهاتف مؤقتاً.")
+      );
+      reload();
+    } catch (err) {
+      setMsg("Error: " + (err.message || "failed"));
+    }
+    setBusy(false);
+  }
+
+  async function handleTestPush() {
+    setBusy(true);
+    try {
+      await sendTestPhonePush(ntfyTopic);
+      setMsg(
+        t(
+          "Test alert sent! Check your phone's notification bar right now 🔔",
+          "تم إرسال إشعار تجريبي! شوف شريط الإشعارات على تليفونك دلوقتي 🔔"
+        )
+      );
+    } catch (err) {
+      setMsg(t("Test failed: ", "فشل الإرسال: ") + (err.message || "error"));
+    }
+    setBusy(false);
+  }
+
+  async function handleEnableOsNotifs() {
+    const p = await requestOsNotificationPermission();
+    setOsPerm(p);
+    if (p === "granted") {
+      showOsNotification(
+        t("Kbany Portfolio Alerts Active 🔔", "تم تفعيل إشعارات لوحة قباني 🔔"),
+        t("You'll get native OS popups outside the browser.", "ستصلك إشعارات خارج المتصفح على هذا الجهاز.")
+      );
+      setMsg(t("Device browser notifications enabled ✓", "تم تفعيل إشعارات النظام على هذا الجهاز ✓"));
+    } else if (p === "denied") {
+      setMsg(
+        t(
+          "Blocked by browser settings — allow notifications for this site or use the ntfy app above.",
+          "المتصفح مانع الإشعارات حالياً — فعّلها من إعدادات المتصفح أو استخدم تطبيق ntfy فوق (أقوى ويعمل والهاتف مغلق)."
+        )
+      );
+    }
+  }
 
   async function saveClarity(e) {
     e.preventDefault();
@@ -161,6 +262,118 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
       </div>
 
       {msg && <p className="msg">{msg}</p>}
+
+      {/* 24/7 Phone Lock-Screen Push Notifications (Works even when browser is closed!) */}
+      <div className="panel push-panel">
+        <div className="view-head">
+          <h4>📱 {t("24/7 Phone Lock-Screen Alerts (Like WhatsApp)", "إشعارات الهاتف الفورية (تظهر برا على شاشة القفل زي واتساب)")}</h4>
+          <span className={`lead-pill ${siteConfig.pushEnabled && siteConfig.ntfyTopic ? "hot" : ""}`}>
+            {siteConfig.pushEnabled && siteConfig.ntfyTopic ? `🔔 ${t("Live on Phone", "مفعّل على الهاتف")}` : t("Setup in 30s", "تفعيل في 30 ثانية")}
+          </span>
+        </div>
+        <p className="muted" style={{ marginBottom: 10 }}>
+          {t(
+            "Receive instant pop-up alerts on your phone lock screen for every visit, WhatsApp click, and project brief — even when all browsers are closed (Android & iPhone, 100% free).",
+            "استقبل إشعارات فورية تظهر برا على شاشة القفل بالصوت مع كل زيارة أو نقرة واتساب أو بريف جديد — حتى لو المتصفح مقفول تماماً (أندرويد وآيفون، مجاناً 100%)."
+          )}
+        </p>
+
+        <ol className="clarity-steps" style={{ marginBottom: 14 }}>
+          <li>
+            {t("Install the free app", "نزّل تطبيق")} <strong>ntfy</strong>{" "}
+            {t("on your phone (no account needed):", "المجاني على موبايلك (بدون حساب أو تسجيل):")}{" "}
+            <a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noreferrer" style={{ color: "#5eead4", textDecoration: "underline" }}>
+              Android (Google Play)
+            </a>{" "}
+            ·{" "}
+            <a href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank" rel="noreferrer" style={{ color: "#5eead4", textDecoration: "underline" }}>
+              iPhone (App Store)
+            </a>
+          </li>
+          <li>
+            {t("Open ntfy, tap (+), paste your private channel name below, and tap Subscribe.", "افتح تطبيق ntfy، اضغط علامة (+) والصق اسم قناتك السرية الموجود تحت واضغط Subscribe.")}
+          </li>
+          <li>
+            {t("Enable alerts below, click Save, then tap Send Test Alert to see it pop up on your phone!", "فعّل الإشعارات تحت واضغط «حفظ وتفعيل»، ثم اضغط «أرسل إشعار تجريبي» وهتشوفه ظهر فوراً على تليفونك!")}
+          </li>
+        </ol>
+
+        <form onSubmit={savePhonePush}>
+          <div className="add-form" style={{ marginBottom: 10 }}>
+            <input
+              dir="ltr"
+              value={ntfyTopic}
+              onChange={(e) => setNtfyTopic(e.target.value)}
+              placeholder="kbany-xxxxxxxxxxxx"
+            />
+            <button
+              type="button"
+              className="btn"
+              onClick={async () => {
+                await copyText(ntfyTopic.trim());
+                setTopicCopied(true);
+                setTimeout(() => setTopicCopied(false), 1800);
+              }}
+            >
+              {topicCopied ? t("Copied ✓", "تم النسخ ✓") : t("Copy Channel", "نسخ اسم القناة")}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setNtfyTopic(generateSecretTopic())}
+            >
+              ↻ {t("New Secret", "توليد قناة جديدة")}
+            </button>
+          </div>
+
+          <div className="push-toggles">
+            <label className="push-check master">
+              <input type="checkbox" checked={pushEnabled} onChange={(e) => setPushEnabled(e.target.checked)} />
+              <span><strong>{t("Enable instant phone notifications", "تفعيل إشعارات الهاتف الفورية")}</strong></span>
+            </label>
+            <label className="push-check">
+              <input type="checkbox" checked={pushVisits} onChange={(e) => setPushVisits(e.target.checked)} />
+              <span>👁 {t("Every new visit (country & page)", "كل زيارة جديدة (الدولة والصفحة)")}</span>
+            </label>
+            <label className="push-check">
+              <input type="checkbox" checked={pushClientLinks} onChange={(e) => setPushClientLinks(e.target.checked)} />
+              <span>🎯 {t("Custom client link opens", "فتح روابط العملاء المخصصة")}</span>
+            </label>
+            <label className="push-check">
+              <input type="checkbox" checked={pushWhatsapp} onChange={(e) => setPushWhatsapp(e.target.checked)} />
+              <span>💬 {t("WhatsApp & Package clicks", "نقرات واتساب والباقات")}</span>
+            </label>
+            <label className="push-check">
+              <input type="checkbox" checked={pushBriefs} onChange={(e) => setPushBriefs(e.target.checked)} />
+              <span>🔥 {t("New 15s Project Briefs", "طلبات البريف السريع الجديدة")}</span>
+            </label>
+            <label className="push-check">
+              <input type="checkbox" checked={pushCv} onChange={(e) => setPushCv(e.target.checked)} />
+              <span>📄 {t("CV Downloads", "تحميلات الـ CV")}</span>
+            </label>
+            <label className="push-check">
+              <input type="checkbox" checked={pushViews} onChange={(e) => setPushViews(e.target.checked)} />
+              <span>▶ {t("Every video view (5s+)", "كل مشاهدة فيديو (اختياري)")}</span>
+            </label>
+          </div>
+
+          <div className="order-actions" style={{ marginTop: 12 }}>
+            <button type="submit" className="btn primary" disabled={busy}>
+              {busy ? t("Saving...", "جارٍ الحفظ...") : t("Save & Activate Phone Alerts", "حفظ وتفعيل إشعارات الهاتف")}
+            </button>
+            <button type="button" className="btn" disabled={busy || !isValidTopic(ntfyTopic)} onClick={handleTestPush}>
+              🔔 {t("Send Test Alert to Phone", "أرسل إشعار تجريبي لهاتفي الآن")}
+            </button>
+            {osPerm !== "unsupported" && (
+              <button type="button" className="btn" onClick={handleEnableOsNotifs}>
+                {osPerm === "granted"
+                  ? `✓ ${t("Browser OS Alerts On", "إشعارات المتصفح مفعّلة")}`
+                  : `🖥 ${t("Enable Browser/PWA Alerts", "تفعيل إشعارات المتصفح/PWA")}`}
+              </button>
+            )}
+          </div>
+        </form>
+      </div>
 
       {/* Microsoft Clarity Panel */}
       <div className="panel">

@@ -1969,8 +1969,13 @@ body.modal-open .wa-float { display: none; }
 .drag-grip { color: #6e728a; font-size: 15px; user-select: none; padding: 0 2px; }
 .order-pos-input { width: 46px; flex: none; background: #0b0b13; border: 1px solid #353552; color: #fff; border-radius: 7px; padding: 4px 6px; text-align: center; font-size: 13px; font-weight: 700; }
 .clarity-steps { padding-inline-start: 20px; font-size: 13px; line-height: 1.85; color: #d0d2e2; }
+.push-panel { border-color: #6c5ce7 !important; background: linear-gradient(145deg, rgba(108, 92, 231, 0.12), #0f0f18) !important; }
+.push-toggles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.push-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #e2e4f0; background: #141422; border: 1px solid #26263a; border-radius: 10px; padding: 9px 12px; cursor: pointer; }
+.push-check.master { grid-column: 1 / -1; border-color: #6c5ce7; background: rgba(108, 92, 231, 0.16); color: #fff; }
+.push-check input { width: 16px; height: 16px; accent-color: #a855f7; flex: none; }
 @media (max-width: 860px) {
-  .admin-two-col { grid-template-columns: 1fr; }
+  .admin-two-col, .push-toggles { grid-template-columns: 1fr; }
   .side-brand-row { width: auto; margin-bottom: 0; }
 }
 

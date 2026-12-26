@@ -10,6 +10,7 @@ import { thumb, ytId, thumbFallback } from "../youtube";
 import { setTrackingOptOut, setOwnVisitsEnabled } from "../analytics";
 import { setOwnerToolsEnabled } from "../ownerTools";
 import { computeBotIds, relTime, tsOf } from "../adminAnalytics";
+import { showOsNotification } from "../pushNotify";
 import LeadsAnalyticsView from "../admin/LeadsAnalyticsView";
 import LibraryOrderView from "../admin/LibraryOrderView";
 import SettingsView from "../admin/SettingsView";
@@ -376,6 +377,7 @@ function Dashboard() {
       if (e.type === "whatsapp_click") return `💬 نقرة واتساب: ${e.title || e.label || e.sector || e.source}`;
       if (e.type === "package_click") return `📦 مهتم بباقة: ${e.title || e.packageKey}`;
       if (e.type === "visit" && (e.clientTag || e.utmCampaign)) return `🎯 العميل ${e.clientTag || e.utmCampaign} فتح الرابط!`;
+      if (e.type === "visit") return `👁 زيارة جديدة${e.country ? ` · ${e.country}` : ""} (${e.page || "/"})`;
       if (e.type === "video_view") return `▶ مشاهدة فيديو: ${e.title || e.videoId}`;
       if (e.type === "brand_open") return `🏢 فتح براند: ${e.name || ""}`;
       if (e.type === "cv_download") return `📄 تحميل السيرة الذاتية CV`;
@@ -389,7 +391,8 @@ function Dashboard() {
         setNotifs(n.docs.map((d) => ({ id: d.id, ...d.data() })).sort((x, y) => tsOf(y) - tsOf(x)));
         setRefreshedAt(new Date().toLocaleTimeString());
 
-        const all = acceptedEvents(rawRows).filter((e) => e.createdAt && !e.ownerDevice);
+        const botIdsNow = computeBotIds(rawRows);
+        const all = acceptedEvents(rawRows).filter((e) => e.createdAt && !e.ownerDevice && !botIdsNow.has(e.visitorId));
         if (seenIdsRef.current === null) {
           seenIdsRef.current = new Set(all.map((e) => e.id));
           return;
@@ -397,13 +400,13 @@ function Dashboard() {
         const fresh = all.filter((e) => !seenIdsRef.current.has(e.id));
         fresh.forEach((e) => seenIdsRef.current.add(e.id));
         for (const e of fresh) {
-          const isClientVisit = e.type === "visit" && (e.clientTag || e.utmCampaign);
-          if (HIGH_INTENT[e.type] || isClientVisit) {
+          if (HIGH_INTENT[e.type] || e.type === "visit") {
             const label = describe(e);
             if (label) {
               if (soundRef.current && interactedRef.current) playDing();
               try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch {}
               showToast(label);
+              showOsNotification("بورتفوليو محمد قباني", label);
             }
           }
         }
