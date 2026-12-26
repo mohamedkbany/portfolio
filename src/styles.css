@@ -1974,6 +1974,7 @@ body.modal-open .wa-float { display: none; }
 .push-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #e2e4f0; background: #141422; border: 1px solid #26263a; border-radius: 10px; padding: 9px 12px; cursor: pointer; }
 .push-check.master { grid-column: 1 / -1; border-color: #6c5ce7; background: rgba(108, 92, 231, 0.16); color: #fff; }
 .push-check input { width: 16px; height: 16px; accent-color: #a855f7; flex: none; }
+.owner-shield-box { margin-top: 14px; padding-top: 14px; border-top: 1px solid #2a2a42; }
 @media (max-width: 860px) {
   .admin-two-col, .push-toggles { grid-template-columns: 1fr; }
   .side-brand-row { width: auto; margin-bottom: 0; }

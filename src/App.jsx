@@ -98,13 +98,25 @@ export { WA, WhatsAppFloat };
 export const ADMIN_HOST = "mk-admin-7f3a9c.vercel.app";
 const isAdminHost = window.location.hostname === ADMIN_HOST;
 
-// Arriving from the admin app (?from=admin): remember it for this tab session and
-// strip the param so shared links never leak the admin host.
+// Arriving from the admin app (?from=admin) or exclusion link (?notrack=1):
+// persist opt-out in localStorage + cookie and strip the param so shared links never leak it.
+let justExcludedNotice = false;
 try {
   const q = new URLSearchParams(window.location.search);
+  let strip = false;
   if (q.get("from") === "admin") {
-    sessionStorage.setItem("mk_from_admin", "1"); localStorage.setItem("mk_optout", "1");
+    sessionStorage.setItem("mk_from_admin", "1");
+    setTrackingOptOut(true);
     q.delete("from");
+    strip = true;
+  }
+  if (q.get("notrack") === "1") {
+    setTrackingOptOut(true);
+    justExcludedNotice = true;
+    q.delete("notrack");
+    strip = true;
+  }
+  if (strip) {
     const clean = window.location.pathname + (q.toString() ? "?" + q.toString() : "") + window.location.hash;
     window.history.replaceState(null, "", clean);
   }
@@ -117,14 +129,31 @@ function fromAdmin() {
 }
 
 export function AdminPill() {
-  if (!fromAdmin()) return null;
+  const [showExcluded, setShowExcluded] = useState(justExcludedNotice);
+  useEffect(() => {
+    if (!showExcluded) return undefined;
+    const t = setTimeout(() => setShowExcluded(false), 5000);
+    return () => clearTimeout(t);
+  }, [showExcluded]);
   return (
-    <a
-      href="https://mk-admin-7f3a9c.vercel.app"
-      style={{ position: "fixed", bottom: 18, left: 16, zIndex: 9998, background: "linear-gradient(135deg,#7c3aed,#a855f7)", color: "#fff", padding: "11px 18px", borderRadius: 999, fontWeight: 700, fontSize: 14, boxShadow: "0 8px 30px rgba(0,0,0,.45)", textDecoration: "none" }}
-    >
-      ← Back to Admin
-    </a>
+    <>
+      {showExcluded && (
+        <div
+          role="status"
+          style={{ position: "fixed", top: 14, left: "50%", transform: "translateX(-50%)", zIndex: 9999, background: "linear-gradient(135deg,#0f766e,#14b8a6)", color: "#fff", padding: "11px 18px", borderRadius: 12, fontWeight: 700, fontSize: 13.5, boxShadow: "0 8px 26px rgba(0,0,0,.45)", textAlign: "center", maxWidth: "92vw" }}
+        >
+          🛡 تم استبعاد هذا الجهاز نهائياً من الإحصائيات والإشعارات
+        </div>
+      )}
+      {fromAdmin() && (
+        <a
+          href="https://mk-admin-7f3a9c.vercel.app"
+          style={{ position: "fixed", bottom: 18, left: 16, zIndex: 9998, background: "linear-gradient(135deg,#7c3aed,#a855f7)", color: "#fff", padding: "11px 18px", borderRadius: 999, fontWeight: 700, fontSize: 14, boxShadow: "0 8px 30px rgba(0,0,0,.45)", textDecoration: "none" }}
+        >
+          ← Back to Admin
+        </a>
+      )}
+    </>
   );
 }
 

@@ -4,6 +4,7 @@ import { doc, setDoc, updateDoc, deleteField, serverTimestamp } from "firebase/f
 import { SITE_CONFIG_DOC_ID } from "../sectors";
 import { copyText } from "../siteConfig";
 import { invalidateVideosCache } from "../dataCache";
+import { resolveGeo } from "../analytics";
 import {
   generateSecretTopic,
   isValidTopic,
@@ -30,7 +31,11 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
   const [pushBriefs, setPushBriefs] = useState(siteConfig.pushBriefs !== false);
   const [pushCv, setPushCv] = useState(siteConfig.pushCv !== false);
   const [pushViews, setPushViews] = useState(siteConfig.pushViews === true);
+  const [excludeOwnerIps, setExcludeOwnerIps] = useState(siteConfig.excludeOwnerIps !== false);
   const [topicCopied, setTopicCopied] = useState(false);
+  const [noTrackCopied, setNoTrackCopied] = useState(false);
+  const ownerIps = Array.isArray(siteConfig.ownerIps) ? siteConfig.ownerIps : [];
+  const noTrackUrl = "https://mohamedkbany.vercel.app/ar?notrack=1";
   const [osPerm, setOsPerm] = useState(() =>
     typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported"
   );
@@ -65,6 +70,7 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
           pushBriefs,
           pushCv,
           pushViews,
+          excludeOwnerIps,
           updatedAt: serverTimestamp(),
         },
         { merge: true }
@@ -118,6 +124,48 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
         )
       );
     }
+  }
+
+  async function registerMyIpNow() {
+    setBusy(true);
+    try {
+      const geo = await resolveGeo();
+      if (!geo || !geo.ip) {
+        setMsg(t("Could not detect current IP.", "لم يتمكن من قراءة الـ IP الحالي."));
+        setBusy(false);
+        return;
+      }
+      const next = [geo.ip, ...ownerIps.filter((x) => x !== geo.ip)].slice(0, 6);
+      await setDoc(
+        doc(db, "videos", SITE_CONFIG_DOC_ID),
+        { category: "_config", ownerIps: next, excludeOwnerIps: true, updatedAt: serverTimestamp() },
+        { merge: true }
+      );
+      invalidateVideosCache();
+      setExcludeOwnerIps(true);
+      setMsg(t(`Excluded current network IP (${geo.ip}) ✓`, `تم استبعاد شبكة جهازك الحالية (${geo.ip}) نهائياً ✓`));
+      reload();
+    } catch (err) {
+      setMsg("Error: " + (err.message || "failed"));
+    }
+    setBusy(false);
+  }
+
+  async function clearOwnerIps() {
+    setBusy(true);
+    try {
+      await setDoc(
+        doc(db, "videos", SITE_CONFIG_DOC_ID),
+        { category: "_config", ownerIps: [], updatedAt: serverTimestamp() },
+        { merge: true }
+      );
+      invalidateVideosCache();
+      setMsg(t("Cleared saved IPs.", "تم مسح قائمة الـ IPs المحفوظة."));
+      reload();
+    } catch (err) {
+      setMsg("Error: " + (err.message || "failed"));
+    }
+    setBusy(false);
   }
 
   async function saveClarity(e) {
@@ -355,6 +403,10 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
               <input type="checkbox" checked={pushViews} onChange={(e) => setPushViews(e.target.checked)} />
               <span>▶ {t("Every video view (5s+)", "كل مشاهدة فيديو (اختياري)")}</span>
             </label>
+            <label className="push-check">
+              <input type="checkbox" checked={excludeOwnerIps} onChange={(e) => setExcludeOwnerIps(e.target.checked)} />
+              <span>🛡 {t("Auto-exclude my PC/Phone IP & bots", "استبعاد أجهزتك والـ IP والبوتات تلقائياً")}</span>
+            </label>
           </div>
 
           <div className="order-actions" style={{ marginTop: 12 }}>
@@ -373,6 +425,37 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
             )}
           </div>
         </form>
+
+        <div className="owner-shield-box">
+          <p className="muted" style={{ marginBottom: 8 }}>
+            <strong>🛡 {t("Never Count Yourself or AI Agents:", "عدم احتساب زياراتك أو زيارات المساعد نهائياً:")}</strong>{" "}
+            {t(
+              "Localhost, preview links, bots/agents, and your saved network IPs are auto-excluded. Open this link once on your phone browser to lock permanent exclusion even on mobile data:",
+              "بيتم استبعاد اللوكال والـ Preview والبوتات والمساعد و IP شبكتك تلقائياً. ولأقصى ضمان على باقة الموبايل، افتح الرابط ده مرة واحدة على متصفح موبايلك:"
+            )}
+          </p>
+          <div className="order-actions" style={{ marginTop: 6 }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={async () => {
+                await copyText(noTrackUrl);
+                setNoTrackCopied(true);
+                setTimeout(() => setNoTrackCopied(false), 2000);
+              }}
+            >
+              {noTrackCopied ? t("Copied ✓", "تم النسخ ✓") : t("Copy Permanent Exclude Link (?notrack=1)", "نسخ رابط استبعاد الموبايل الدائم")}
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={registerMyIpNow}>
+              🛡 {t("Exclude Current Network IP", "استبعاد شبكة هذا الجهاز الآن")} ({ownerIps.length})
+            </button>
+            {ownerIps.length > 0 && (
+              <button type="button" className="btn danger" disabled={busy} onClick={clearOwnerIps}>
+                {t("Clear IPs", "مسح IPs")}
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Microsoft Clarity Panel */}

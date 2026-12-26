@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { db, auth, googleProvider, ADMIN_EMAIL, CV_DOC } from "../firebase";
 import { signInWithPopup, signInWithCredential, GoogleAuthProvider, signOut, onAuthStateChanged } from "firebase/auth";
 import {
-  collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy, limit,
+  collection, getDocs, addDoc, updateDoc, deleteDoc, doc, setDoc, serverTimestamp, query, orderBy, limit,
 } from "firebase/firestore";
 import { thumb, ytId, thumbFallback } from "../youtube";
-import { setTrackingOptOut, setOwnVisitsEnabled } from "../analytics";
+import { setTrackingOptOut, setOwnVisitsEnabled, resolveGeo } from "../analytics";
+import { SITE_CONFIG_DOC_ID } from "../sectors";
 import { setOwnerToolsEnabled } from "../ownerTools";
 import { computeBotIds, relTime, tsOf } from "../adminAnalytics";
 import { showOsNotification } from "../pushNotify";
@@ -358,6 +359,29 @@ function Dashboard() {
   }
 
   useEffect(() => { reload(); }, []);
+
+  // Automatically record the owner's current network IP whenever he opens Admin on PC or phone,
+  // so his visits (even in Incognito or WhatsApp browser) and any agent running on his PC are never counted.
+  const ipSyncedRef = useRef(false);
+  useEffect(() => {
+    if (loading || ipSyncedRef.current) return;
+    ipSyncedRef.current = true;
+    const cfg = videos.find((v) => v.id === SITE_CONFIG_DOC_ID) || {};
+    if (cfg.excludeOwnerIps === false) return;
+    resolveGeo()
+      .then((geo) => {
+        if (!geo || !geo.ip) return;
+        const prev = Array.isArray(cfg.ownerIps) ? cfg.ownerIps : [];
+        if (prev[0] === geo.ip) return;
+        const next = [geo.ip, ...prev.filter((x) => x !== geo.ip)].slice(0, 6);
+        return setDoc(
+          doc(db, "videos", SITE_CONFIG_DOC_ID),
+          { category: "_config", ownerIps: next, excludeOwnerIps: true },
+          { merge: true }
+        );
+      })
+      .catch(() => {});
+  }, [loading, videos]);
 
   const seenIdsRef = useRef(null);
   const interactedRef = useRef(false);

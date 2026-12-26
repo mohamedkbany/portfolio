@@ -2,7 +2,27 @@ import { TRACKING_VERSION, VIEW_SECONDS, burstReason } from "./traffic-policy";
 import { ADMIN_EMAIL, CV_DOC, FB_PROJECT_ID, FB_API_KEY } from "./firebase-meta";
 import { SITE_CONFIG_DOC_ID } from "./sectors";
 import { getCachedVideos } from "./dataCache";
-import { sendPhonePush } from "./pushNotify";
+import { isLikelyBot, sendPhonePush } from "./pushNotify";
+
+const PROD_HOST = "mohamedkbany.vercel.app";
+
+function readOptOutCookie() {
+  try {
+    return /(?:^|;\s*)mk_optout=1(?:;|$)/.test(document.cookie || "");
+  } catch {
+    return false;
+  }
+}
+
+function writeOptOutCookie(on) {
+  try {
+    if (on) {
+      document.cookie = "mk_optout=1; path=/; max-age=315360000; SameSite=Lax";
+    } else {
+      document.cookie = "mk_optout=; path=/; max-age=0; SameSite=Lax";
+    }
+  } catch {}
+}
 
 let pushConfigMem = null;
 let pushConfigPromise = null;
@@ -39,12 +59,19 @@ function triggerPhonePush(payload) {
     .catch(() => {});
 }
 
-// Honor ?notrack=1 / ?track=1 at module load, before any component effect runs,
+// Honor ?notrack=1 / ?from=admin / ?track=1 at module load, before any component effect runs,
 // so even the very first page view of a notrack link is never recorded.
 try {
   const q = new URLSearchParams(window.location.search);
-  if (q.get("notrack") === "1") localStorage.setItem("mk_optout", "1");
-  if (q.get("track") === "1") localStorage.removeItem("mk_optout");
+  if (q.get("notrack") === "1" || q.get("from") === "admin") {
+    localStorage.setItem("mk_optout", "1");
+    writeOptOutCookie(true);
+  }
+  if (q.get("track") === "1") {
+    localStorage.removeItem("mk_optout");
+    sessionStorage.removeItem("mk_optout_session");
+    writeOptOutCookie(false);
+  }
 } catch {}
 
 let cachedAuthRef = null;
@@ -83,9 +110,17 @@ export function isOwnerSession() {
 
 export function trackingDisabled() {
   try {
-    if (window.location.pathname === "/owner-access" || window.location.hostname === "mk-admin-7f3a9c.vercel.app") return true;
+    if (typeof window === "undefined") return true;
+    const host = window.location.hostname || "";
+    if (window.location.pathname === "/owner-access" || host === "mk-admin-7f3a9c.vercel.app") return true;
+    // Never count or notify on localhost, local IPs, or Vercel preview branches (-git-).
+    if (host !== PROD_HOST && !ownVisitsEnabled()) return true;
+    // Never count automated browsers, AI agents, headless crawlers, or link-preview bots.
+    if (isLikelyBot()) return true;
     if (isOwnerSession()) return !ownVisitsEnabled();
-    return localStorage.getItem("mk_optout") === "1";
+    if (sessionStorage.getItem("mk_optout_session") === "1") return true;
+    if (localStorage.getItem("mk_optout") === "1" || readOptOutCookie()) return true;
+    return false;
   } catch {
     return false;
   }
@@ -93,8 +128,14 @@ export function trackingDisabled() {
 
 export function setTrackingOptOut(on) {
   try {
-    if (on) localStorage.setItem("mk_optout", "1");
-    else localStorage.removeItem("mk_optout");
+    if (on) {
+      localStorage.setItem("mk_optout", "1");
+      writeOptOutCookie(true);
+    } else {
+      localStorage.removeItem("mk_optout");
+      sessionStorage.removeItem("mk_optout_session");
+      writeOptOutCookie(false);
+    }
   } catch {}
 }
 
@@ -215,19 +256,29 @@ async function fetchJson(url, ms = 1500, text = false) {
   const t = setTimeout(() => c.abort(), ms);
   try { const r = await fetch(url, { signal: c.signal }); return text ? await r.text() : await r.json(); } finally { clearTimeout(t); }
 }
-async function resolveGeo() {
+export async function resolveGeo() {
   try {
     const j = await fetchJson("https://ipwho.is/");
-    if (j && j.success !== false && j.country) return { country: String(j.country), countryCode: String(j.country_code || ""), city: String(j.city || "") };
+    if (j && j.success !== false && j.country) {
+      return { country: String(j.country), countryCode: String(j.country_code || ""), city: String(j.city || ""), ip: String(j.ip || "") };
+    }
   } catch {}
   try {
     const j = await fetchJson("https://ipapi.co/json/");
-    if (j && j.country_name) return { country: String(j.country_name), countryCode: String(j.country_code || ""), city: String(j.city || "") };
+    if (j && j.country_name) {
+      return { country: String(j.country_name), countryCode: String(j.country_code || ""), city: String(j.city || ""), ip: String(j.ip || "") };
+    }
   } catch {}
   try {
     const t = await fetchJson("https://www.cloudflare.com/cdn-cgi/trace", 1500, true);
     const m = /loc=([A-Z]{2})/.exec(t);
-    if (m) { let name = m[1]; try { name = new Intl.DisplayNames(["en"], { type: "region" }).of(m[1]) || m[1]; } catch {} return { country: name, countryCode: m[1], city: "" }; }
+    const ipMatch = /ip=([^\s]+)/.exec(t);
+    if (m) {
+      let name = m[1];
+      try { name = new Intl.DisplayNames(["en"], { type: "region" }).of(m[1]) || m[1]; } catch {}
+      return { country: name, countryCode: m[1], city: "", ip: ipMatch ? ipMatch[1] : "" };
+    }
+    if (ipMatch) return { ip: ipMatch[1] };
   } catch {}
   return {};
 }
@@ -288,8 +339,20 @@ export function trackVisit() {
     getPushConfig().catch(() => ({})),
   ]).then(([fb, geo, pushCfg]) => {
     if (!fb || trackingDisabled()) return;
-    logEvent("visit", { ...base, ...geo });
-    const where = geo.country ? ` · ${geo.country}${geo.city ? ` (${geo.city})` : ""}` : "";
+    // Auto-exclude owner's registered IPs (home Wi-Fi, phone, PC) even in Incognito or WhatsApp browser.
+    const ownerIps = Array.isArray(pushCfg?.ownerIps) ? pushCfg.ownerIps : [];
+    const ipGuardOn = pushCfg?.excludeOwnerIps !== false;
+    if (ipGuardOn && geo.ip && ownerIps.includes(geo.ip) && !ownVisitsEnabled()) {
+      try { sessionStorage.setItem("mk_optout_session", "1"); } catch {}
+      return;
+    }
+    const safeGeo = {
+      ...(geo.country ? { country: geo.country } : {}),
+      ...(geo.countryCode ? { countryCode: geo.countryCode } : {}),
+      ...(geo.city ? { city: geo.city } : {}),
+    };
+    logEvent("visit", { ...base, ...safeGeo });
+    const where = safeGeo.country ? ` · ${safeGeo.country}${safeGeo.city ? ` (${safeGeo.city})` : ""}` : "";
     const clientName = base.clientTag || base.utmCampaign || "";
     const srcText = base.source && base.source !== "direct" ? ` · من ${base.source}` : "";
     if (clientName) {
@@ -298,7 +361,7 @@ export function trackVisit() {
         `Client opened link: ${clientName}`,
         `🎯 ${clientName} opened ${window.location.pathname}${where} · ${base.device}`,
         "🎯",
-        { clientTag: clientName, country: geo.country || "", city: geo.city || "", device: base.device || "" }
+        { clientTag: clientName, country: safeGeo.country || "", city: safeGeo.city || "", device: base.device || "" }
       );
       sendPhonePush(pushCfg, {
         kind: "client_visit",
@@ -311,8 +374,8 @@ export function trackVisit() {
       notify("visit", "New visit", `New visit on ${window.location.pathname}${where} · ${base.device}`, "👁");
       sendPhonePush(pushCfg, {
         kind: "visit",
-        title: `👁 زيارة جديدة${geo.country ? ` · ${geo.country}` : ""}`,
-        message: `${window.location.pathname}${geo.city ? ` (${geo.city})` : ""} · ${base.device}${base.os ? ` (${base.os})` : ""}${srcText}`,
+        title: `👁 زيارة جديدة${safeGeo.country ? ` · ${safeGeo.country}` : ""}`,
+        message: `${window.location.pathname}${safeGeo.city ? ` (${safeGeo.city})` : ""} · ${base.device}${base.os ? ` (${base.os})` : ""}${srcText}`,
         priority: 3,
         tags: ["eyes"],
       });
