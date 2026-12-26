@@ -3,7 +3,7 @@
 // dynamically in the background only when a fresh network fetch is needed.
 
 const TTL_MS = 10 * 60 * 1000; // 10 minutes fresh window
-const LS_VIDEOS = "mk_cache_videos_v1";
+const LS_VIDEOS = "mk_cache_videos_v2";
 const LS_LOGOS = "mk_cache_logos_v1";
 
 let memVideos = null;
