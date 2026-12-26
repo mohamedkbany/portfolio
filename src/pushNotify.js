@@ -58,7 +58,11 @@ export function sendPhonePush(cfg, { kind, title, message, priority = 3, tags = 
     if (isLikelyBot()) return;
     if (!shouldSendPushKind(cfg, kind)) return;
 
+    const topic = String(cfg?.ntfyTopic || "").trim();
+    if (!isValidTopic(topic)) return;
+
     const payload = {
+      topic,
       kind,
       title: String(title || "بورتفوليو محمد قباني").slice(0, 140),
       message: String(message || "").slice(0, 500),
@@ -92,21 +96,18 @@ export function sendPhonePush(cfg, { kind, title, message, priority = 3, tags = 
     }
 
     // Localhost fallback: direct simple-request POST to ntfy.sh (text/plain avoids CORS preflight).
-    const topic = String(cfg?.ntfyTopic || "").trim();
-    if (isValidTopic(topic)) {
-      fetch("https://ntfy.sh", {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=UTF-8" },
-        body: JSON.stringify({
-          topic,
-          title: payload.title,
-          message: payload.message || payload.title,
-          priority,
-          click: ADMIN_URL,
-          ...(tags.length ? { tags } : {}),
-        }),
-      }).catch(() => {});
-    }
+    fetch("https://ntfy.sh", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      body: JSON.stringify({
+        topic,
+        title: payload.title,
+        message: payload.message || payload.title,
+        priority,
+        click: ADMIN_URL,
+        ...(tags.length ? { tags } : {}),
+      }),
+    }).catch(() => {});
   } catch {}
 }
 

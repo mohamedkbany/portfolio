@@ -537,8 +537,8 @@ export function trackWhatsappClick(source, meta = {}) {
     ...(meta.brandName ? { brandName: String(meta.brandName).slice(0, 80) } : {}),
     ...(meta.label ? { label: String(meta.label).slice(0, 120) } : {}),
   };
-  // Use beaconEvent so navigation to wa.me never cancels the write.
-  beaconEvent("whatsapp_click", cleanMeta);
+  // Use Firebase JS SDK (immune to REST API 429s; target="_blank" keeps tab open).
+  logEvent("whatsapp_click", cleanMeta);
   const detail = cleanMeta.title || cleanMeta.label || cleanMeta.brandName || cleanMeta.sector || cleanMeta.packageKey || cleanMeta.source;
   notify("whatsapp", "WhatsApp Click", `Clicked WhatsApp (${detail})`, "💬", cleanMeta);
   triggerPhonePush({
@@ -552,7 +552,7 @@ export function trackWhatsappClick(source, meta = {}) {
 
 export function trackPackageClick(packageKey, title = "") {
   if (trackingDisabled()) return;
-  beaconEvent("package_click", { packageKey: String(packageKey || ""), title: String(title || "") });
+  logEvent("package_click", { packageKey: String(packageKey || ""), title: String(title || "") });
   trackWhatsappClick("package", { packageKey, label: title || packageKey });
 }
 
@@ -584,8 +584,8 @@ export function trackBriefSubmit(brief) {
     notes: String(brief.notes || "").slice(0, 300),
     lang: String(brief.lang || "ar"),
   };
-  // Beacon survives instant redirect to WhatsApp; notify alerts owner immediately.
-  beaconEvent("brief_submitted", payload);
+  // Use Firebase JS SDK (immune to REST API 429s) + notify owner immediately.
+  logEvent("brief_submitted", payload);
   const summary = `${payload.industryLabel || payload.industry} · ${payload.serviceLabel || payload.service} · ${payload.marketLabel || payload.market}${payload.brandName ? ` (${payload.brandName})` : ""}`;
   notify("brief", "🔥 New Project Brief", summary, "🔥", payload);
   triggerPhonePush({
