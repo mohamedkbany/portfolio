@@ -1975,6 +1975,185 @@ body.modal-open .wa-float { display: none; }
 .push-check.master { grid-column: 1 / -1; border-color: #6c5ce7; background: rgba(108, 92, 231, 0.16); color: #fff; }
 .push-check input { width: 16px; height: 16px; accent-color: #a855f7; flex: none; }
 .owner-shield-box { margin-top: 14px; padding-top: 14px; border-top: 1px solid #2a2a42; }
+
+/* ==========================================================================
+   Hero 2-Card Spotlight Gate (AI Creation & Motion Magic Only)
+   ========================================================================== */
+.svc-gate-wrap {
+  margin-top: 16px;
+}
+.svc-gate-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f0c9ff;
+  margin-bottom: 8px;
+  padding-inline-start: 4px;
+}
+.svc-gate-pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22d3ee;
+  box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.7);
+  animation: gatePulse 2.2s infinite;
+  flex: none;
+}
+@keyframes gatePulse {
+  0% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.75); }
+  70% { box-shadow: 0 0 0 8px rgba(34, 211, 238, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0); }
+}
+.svc-gate-down {
+  color: #e37ef1;
+  font-weight: 800;
+  display: inline-block;
+  animation: gateBob 1.8s ease-in-out infinite;
+}
+@keyframes gateBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
+}
+.svc-gate.svc-gate-duo {
+  margin-top: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 10px;
+  border-radius: 20px;
+  border: 1px solid rgba(216, 102, 223, 0.45);
+  background: linear-gradient(145deg, rgba(44, 15, 62, 0.85), rgba(18, 7, 28, 0.92));
+  box-shadow: 0 14px 36px rgba(145, 24, 215, 0.22);
+}
+.svc-gate-duo .svc-gate-item {
+  position: relative;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #1b0b28;
+  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+}
+.svc-gate-duo .svc-gate-ai {
+  border-color: rgba(34, 211, 238, 0.55);
+  box-shadow: 0 0 22px rgba(34, 211, 238, 0.14);
+}
+.svc-gate-duo .svc-gate-motion {
+  border-color: rgba(216, 102, 223, 0.58);
+  box-shadow: 0 0 22px rgba(168, 0, 226, 0.18);
+}
+.svc-gate-duo .svc-gate-ai:hover,
+.svc-gate-duo .svc-gate-ai:focus-visible {
+  border-color: #22d3ee;
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px rgba(34, 211, 238, 0.28);
+}
+.svc-gate-duo .svc-gate-motion:hover,
+.svc-gate-duo .svc-gate-motion:focus-visible {
+  border-color: #e879f9;
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px rgba(216, 102, 223, 0.32);
+}
+.svc-gate-media {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+.svc-gate-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.18) 50%, transparent 65%);
+  transform: translateX(-140%);
+  animation: gateSheen 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+.svc-gate-motion .svc-gate-media::after {
+  animation-delay: 2.75s;
+}
+@keyframes gateSheen {
+  0%, 72% { transform: translateX(-140%); }
+  100% { transform: translateX(140%); }
+}
+.svc-gate-duo .svc-gate-item img {
+  aspect-ratio: 1.78;
+}
+.svc-gate-pill {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 8px;
+  z-index: 2;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fff;
+  padding: 3px 9px;
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+  background: rgba(13, 1, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.svc-gate-ai .svc-gate-pill {
+  background: rgba(8, 51, 68, 0.85);
+  border-color: rgba(34, 211, 238, 0.65);
+  color: #a5f3fc;
+}
+.svc-gate-motion .svc-gate-pill {
+  background: rgba(88, 28, 135, 0.85);
+  border-color: rgba(232, 121, 249, 0.65);
+  color: #f5d0fe;
+}
+.svc-gate-duo .svc-gate-cap {
+  padding: 10px 12px;
+  gap: 7px;
+  min-height: 44px;
+}
+.svc-gate-duo .svc-gate-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #fff;
+}
+.svc-gate-cta {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(168, 0, 226, 0.26);
+  border: 1px solid rgba(216, 102, 223, 0.45);
+  color: #f5d0fe;
+  white-space: nowrap;
+  flex: none;
+}
+.svc-gate-ai .svc-gate-cta {
+  background: rgba(6, 182, 212, 0.18);
+  border-color: rgba(34, 211, 238, 0.5);
+  color: #a5f3fc;
+}
+.svc-gate-duo .svc-gate-go {
+  margin-inline-start: 0;
+  font-size: 12px;
+  color: inherit;
+  transition: transform .18s ease;
+}
+.svc-gate-duo .svc-gate-item:hover .svc-gate-go {
+  transform: translateX(2px);
+}
+[dir="rtl"] .svc-gate-duo .svc-gate-item:hover .svc-gate-go {
+  transform: translateX(-2px);
+}
+@media (max-width: 600px) {
+  .svc-gate-eyebrow { font-size: 11px; }
+  .svc-gate.svc-gate-duo { gap: 8px; padding: 8px; }
+  .svc-gate-duo .svc-gate-cap { padding: 8px 8px; min-height: 38px; flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .svc-gate-duo .svc-gate-name { font-size: 11.5px; }
+  .svc-gate-cta { margin-inline-start: 0; font-size: 10px; padding: 3px 8px; }
+  .svc-gate-pill { font-size: 9.5px; padding: 2px 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .svc-gate-pulse, .svc-gate-down, .svc-gate-media::after { animation: none; }
+}
 @media (max-width: 860px) {
   .admin-two-col, .push-toggles { grid-template-columns: 1fr; }
   .side-brand-row { width: auto; margin-bottom: 0; }

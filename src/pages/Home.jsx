@@ -100,9 +100,23 @@ function downloadCv(e) {
   });
 }
 
-// The three-card box under the showreel: TV & Broadcast is intentionally omitted here.
-// The TV works themselves stay untouched at /works/tv.
-const GATE_SERVICES = SERVICE_ITEMS.filter((s) => s.cat !== "tv");
+// The two-card flagship spotlight under the showreel: AI Creation & Motion Magic only.
+// Video Editing and TV & Broadcast stay untouched in the Services section and at /works/editing & /works/tv.
+const GATE_SERVICES = SERVICE_ITEMS.filter((s) => s.cat === "ai" || s.cat === "motion");
+const GATE_META = {
+  ai: {
+    badgeAr: "الأكثر طلباً",
+    badgeEn: "Most Requested",
+    ctaAr: "شاهد أعمال AI",
+    ctaEn: "Explore AI",
+  },
+  motion: {
+    badgeAr: "موشن سينمائي",
+    badgeEn: "Brand Motion",
+    ctaAr: "شاهد الموشن",
+    ctaEn: "Explore Motion",
+  },
+};
 
 const SHOWREEL_SRC = "https://res.cloudinary.com/vgnnxs1g/video/upload/v1798282712/g68sh1vcizla3ewufjae.mp4";
 const SHOWREEL_POSTER = "https://res.cloudinary.com/vgnnxs1g/image/upload/f_auto,q_auto,w_960/v1798282684/tnd0qzkm4njochovjdtg.jpg";
@@ -629,20 +643,43 @@ export default function Home({ ar: arPage = false }) {
               src={siteConfig.showreelUrl || SHOWREEL_SRC}
               poster={siteConfig.showreelPoster || SHOWREEL_POSTER}
             />
-            <div className="svc-gate">
-              {GATE_SERVICES.map((s) => {
-                const label = ar ? s.ar.short : s.en.short;
-                return (
-                  <Link key={s.cat} to={`${prefix}/works/${s.cat}`} className="svc-gate-item">
-                    <img src={s.img} alt={label} loading="lazy" decoding="async" />
-                    <span className="svc-gate-cap">
-                      <span className="svc-gate-num">{s.n}</span>
-                      <span className="svc-gate-name">{label}</span>
-                      <span className="svc-gate-go" aria-hidden="true">{ar ? "\u2039" : "\u203a"}</span>
-                    </span>
-                  </Link>
-                );
-              })}
+            <div className="svc-gate-wrap">
+              <div className="svc-gate-eyebrow">
+                <span className="svc-gate-pulse" aria-hidden="true" />
+                <span>
+                  {t(
+                    "Core Specialties — Click to explore",
+                    "الأكثر طلباً — اضغط لاستكشاف الأقسام"
+                  )}
+                </span>
+                <span className="svc-gate-down" aria-hidden="true">↓</span>
+              </div>
+              <div className="svc-gate svc-gate-duo">
+                {GATE_SERVICES.map((s) => {
+                  const label = ar ? s.ar.short : s.en.short;
+                  const meta = GATE_META[s.cat] || {};
+                  return (
+                    <Link
+                      key={s.cat}
+                      to={`${prefix}/works/${s.cat}`}
+                      className={`svc-gate-item svc-gate-${s.cat}`}
+                    >
+                      <span className="svc-gate-media">
+                        <img src={s.img} alt={label} loading="lazy" decoding="async" />
+                        <span className="svc-gate-pill">{ar ? meta.badgeAr : meta.badgeEn}</span>
+                      </span>
+                      <span className="svc-gate-cap">
+                        <span className="svc-gate-num">{s.n}</span>
+                        <span className="svc-gate-name">{label}</span>
+                        <span className="svc-gate-cta">
+                          <span>{ar ? meta.ctaAr : meta.ctaEn}</span>
+                          <span className="svc-gate-go" aria-hidden="true">{ar ? "←" : "→"}</span>
+                        </span>
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
