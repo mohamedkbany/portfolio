@@ -44,6 +44,7 @@ export function shouldSendPushKind(cfg, kind) {
   const map = {
     visit: cfg.pushVisits !== false,
     client_visit: cfg.pushClientLinks !== false,
+    exit_summary: cfg.pushExitReport !== false,
     whatsapp: cfg.pushWhatsapp !== false,
     package: cfg.pushWhatsapp !== false,
     brief: cfg.pushBriefs !== false,

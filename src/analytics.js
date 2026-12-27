@@ -14,6 +14,7 @@ try {
   if (q0.get("testpush") === "1") {
     liveTestMode = true;
     sessionStorage.removeItem("mk_visited");
+    sessionStorage.removeItem("mk_visit_at");
     sessionStorage.removeItem("mk_optout_session");
     q0.delete("testpush");
     const clean = window.location.pathname + (q0.toString() ? "?" + q0.toString() : "") + window.location.hash;
@@ -194,10 +195,12 @@ export function trackVideoOpen(v) {
   if (reason) state.quarantined = true;
   saveTraffic(state);
   if (newlyQuarantined) logEvent("session_quarantine", { reason, reviewStatus: "pending", openingsIn60s: state.opens.length });
+  recordSessionVideo(v.title || v.id || "", 0, false);
   logEvent("video_open", { videoId: v.id || v.url || "", title: v.title || "", category: v.category || "", format: v.type || "" });
 }
 export function trackMeasuredView(v, seconds, playbackId) {
   if (trackingDisabled() || seconds < VIEW_SECONDS || !v.id) return;
+  recordSessionVideo(v.title || v.id || "", seconds, false);
   logEvent("video_view", { videoId: v.id, title: v.title || "", category: v.category || "", measuredSeconds: Math.floor(seconds), playbackId });
   if (!trafficState().quarantined) {
     notify("video_view", "Video viewed", `Measured playback: ${v.title || "video"}`, "▶", { videoId: v.id, title: v.title || "" });
@@ -341,12 +344,151 @@ export function notify(type, title, message, icon, extra = {}) {
   }).catch(() => {});
 }
 
-export function trackVisit() {
+// --- In-memory Session Activity Ledger (powers rich Exit Summary Push Reports) ---
+const RETURN_GAP_MS = 3 * 60 * 1000; // Re-opening a backgrounded tab after 3+ minutes counts as a returning visit.
+const sessionLog = {
+  geo: {},
+  device: "",
+  os: "",
+  source: "direct",
+  clientTag: "",
+  visitNumber: 1,
+  pages: new Set(),
+  sectors: new Set(),
+  videos: new Map(),
+  brands: new Set(),
+  packages: new Set(),
+  waClicks: [],
+  briefs: [],
+  cv: 0,
+  email: 0,
+  maxScroll: 0,
+  reelUnmuted: false,
+  reelMax: 0,
+  pushCfg: null,
+};
+
+function resetSessionActivity() {
+  sessionLog.pages = new Set([window.location.pathname]);
+  sessionLog.sectors = new Set();
+  sessionLog.videos = new Map();
+  sessionLog.brands = new Set();
+  sessionLog.packages = new Set();
+  sessionLog.waClicks = [];
+  sessionLog.briefs = [];
+  sessionLog.cv = 0;
+  sessionLog.email = 0;
+  sessionLog.maxScroll = 0;
+  sessionLog.reelUnmuted = false;
+  sessionLog.reelMax = 0;
+}
+
+function recordSessionVideo(title, seconds = 0, completed = false) {
+  const clean = String(title || "").trim();
+  if (!clean) return;
+  const cur = sessionLog.videos.get(clean) || { secs: 0, completed: false };
+  cur.secs = Math.max(cur.secs, Math.round(seconds || 0));
+  if (completed) cur.completed = true;
+  sessionLog.videos.set(clean, cur);
+}
+
+function formatDurationAr(secs) {
+  const s = Math.max(1, Math.round(secs || 0));
+  if (s < 60) return `${s} ثانية`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  if (rem === 0) return m === 1 ? "دقيقة" : `${m} دقائق`;
+  return `${m} د و ${rem} ث`;
+}
+
+function bumpVisitCount() {
+  try {
+    const prev = parseInt(localStorage.getItem("mk_visit_count") || "0", 10) || 0;
+    const next = prev + 1;
+    localStorage.setItem("mk_visit_count", String(next));
+    return next;
+  } catch {
+    return 1;
+  }
+}
+
+function buildExitSummary(secs) {
+  const geo = sessionLog.geo || {};
+  const loc = geo.country ? `${geo.country}${geo.city ? ` · ${geo.city}` : ""}` : "زائر";
+  const prefix = sessionLog.clientTag
+    ? `🎯 تقرير خروج ${sessionLog.clientTag}`
+    : `📋 تقرير خروج (${loc})`;
+  const title = `${prefix} — ${formatDurationAr(secs)}`;
+
+  const lines = [];
+  const devParts = [];
+  if (sessionLog.device) devParts.push(`${sessionLog.device}${sessionLog.os ? ` (${sessionLog.os})` : ""}`);
+  if (sessionLog.visitNumber >= 2) devParts.push(`الزيارة #${sessionLog.visitNumber} 🔄`);
+  if (sessionLog.source && sessionLog.source !== "direct") devParts.push(`من ${sessionLog.source}`);
+  if (devParts.length) lines.push(`• ${devParts.join(" · ")}`);
+
+  const pagesArr = [...sessionLog.pages].slice(0, 4);
+  if (pagesArr.length) lines.push(`• الصفحات: ${pagesArr.join(" ← ")}`);
+
+  if (sessionLog.sectors.size > 0) {
+    lines.push(`• المجالات: ${[...sessionLog.sectors].slice(0, 4).join("، ")}`);
+  }
+
+  if (sessionLog.videos.size > 0) {
+    const vList = [...sessionLog.videos.entries()]
+      .slice(0, 4)
+      .map(([name, st]) => `${name.slice(0, 34)}${st.secs ? ` (${st.secs}ث${st.completed ? "✓" : ""})` : ""}`);
+    const extra = sessionLog.videos.size > 4 ? ` +${sessionLog.videos.size - 4}` : "";
+    lines.push(`• شاهد ${sessionLog.videos.size} فيديو: ${vList.join("، ")}${extra}`);
+  }
+
+  if (sessionLog.brands.size > 0) {
+    lines.push(`• براندات: ${[...sessionLog.brands].slice(0, 3).join("، ")}`);
+  }
+
+  const engParts = [];
+  if (sessionLog.reelUnmuted) engParts.push("شغّل صوت الشوريل");
+  if (sessionLog.reelMax > 0) engParts.push(`شوريل ${sessionLog.reelMax}%`);
+  if (sessionLog.maxScroll > 0) engParts.push(`سكرول ${sessionLog.maxScroll}%`);
+  if (engParts.length) lines.push(`• التصفح: ${engParts.join(" · ")}`);
+
+  const actions = [];
+  if (sessionLog.briefs.length) actions.push(`🔥 بريف (${sessionLog.briefs[0]})`);
+  if (sessionLog.waClicks.length) actions.push(`💬 واتساب (${sessionLog.waClicks[0]})`);
+  if (sessionLog.packages.size) actions.push(`📦 باقة (${[...sessionLog.packages][0]})`);
+  if (sessionLog.cv > 0) actions.push("📄 حمّل CV");
+  if (sessionLog.email > 0) actions.push("✉️ الإيميل");
+  if (actions.length) {
+    lines.push(`• تفاعل مهم: ${actions.join(" · ")}`);
+  } else if (sessionLog.videos.size === 0 && sessionLog.sectors.size === 0) {
+    lines.push("• تصفح سريع بدون فتح فيديوهات أو مجالات.");
+  }
+
+  const hasHighIntent = actions.length > 0 || sessionLog.videos.size >= 2 || sessionLog.visitNumber >= 2;
+  return { title, message: lines.join("\n"), priority: hasHighIntent ? 4 : 3 };
+}
+
+export function trackVisit(opts = {}) {
   if (trackingDisabled()) return;
-  if (sessionStorage.getItem("mk_visited")) return;
-  sessionStorage.setItem("mk_visited", "1");
+  try { sessionLog.pages.add(window.location.pathname); } catch {}
+  const forceReturn = Boolean(opts && opts.forceReturn);
+  const lastVisitAt = Number(sessionStorage.getItem("mk_visit_at") || "0");
+  if (!forceReturn && lastVisitAt && Date.now() - lastVisitAt < RETURN_GAP_MS) {
+    // Same active browsing session (just navigating between internal pages); do not re-alert.
+    return;
+  }
+  sessionStorage.setItem("mk_visit_at", String(Date.now()));
+  const visitNumber = bumpVisitCount();
+  const isReturning = visitNumber >= 2;
+
   rememberCampaign();
   const base = { ...deviceInfo(), ...trafficSource() };
+  sessionLog.device = base.device || "";
+  sessionLog.os = base.os || "";
+  sessionLog.source = base.source || "direct";
+  sessionLog.clientTag = base.clientTag || base.utmCampaign || "";
+  sessionLog.visitNumber = visitNumber;
+
   // Wait for auth restoration + geo in background so owner sessions are never tracked
   // while the page itself paints immediately on frame 0.
   Promise.all([
@@ -367,24 +509,44 @@ export function trackVisit() {
       ...(geo.countryCode ? { countryCode: geo.countryCode } : {}),
       ...(geo.city ? { city: geo.city } : {}),
     };
-    logEvent("visit", { ...base, ...safeGeo });
+    sessionLog.geo = safeGeo;
+    sessionLog.pushCfg = pushCfg;
+    logEvent("visit", { ...base, ...safeGeo, visitNumber, returning: isReturning });
     const where = safeGeo.country ? ` · ${safeGeo.country}${safeGeo.city ? ` (${safeGeo.city})` : ""}` : "";
     const clientName = base.clientTag || base.utmCampaign || "";
     const srcText = base.source && base.source !== "direct" ? ` · من ${base.source}` : "";
     if (clientName) {
+      const returnBadge = isReturning ? ` (المرة #${visitNumber} 🔄)` : "";
       notify(
         "client_visit",
         `Client opened link: ${clientName}`,
-        `🎯 ${clientName} opened ${window.location.pathname}${where} · ${base.device}`,
+        `🎯 ${clientName}${returnBadge} opened ${window.location.pathname}${where} · ${base.device}`,
         "🎯",
-        { clientTag: clientName, country: safeGeo.country || "", city: safeGeo.city || "", device: base.device || "" }
+        { clientTag: clientName, country: safeGeo.country || "", city: safeGeo.city || "", device: base.device || "", visitNumber }
       );
       sendPhonePush(pushCfg, {
         kind: "client_visit",
-        title: `🎯 العميل ${clientName} فتح البورتفوليو!`,
+        title: isReturning
+          ? `🎯 عودة العميل ${clientName} (المرة #${visitNumber})!`
+          : `🎯 العميل ${clientName} فتح البورتفوليو!`,
         message: `${window.location.pathname}${where} · ${base.device}${base.os ? ` (${base.os})` : ""}${srcText}`,
         priority: 4,
-        tags: ["dart"],
+        tags: isReturning ? ["dart", "repeat"] : ["dart"],
+      });
+    } else if (isReturning) {
+      notify(
+        "visit",
+        `Returning visitor (#${visitNumber})`,
+        `🔄 Returning visitor (#${visitNumber}) on ${window.location.pathname}${where} · ${base.device}`,
+        "🔄",
+        { visitNumber, returning: true }
+      );
+      sendPhonePush(pushCfg, {
+        kind: "visit",
+        title: `🔄 عودة زائر (المرة #${visitNumber})${safeGeo.country ? ` · ${safeGeo.country}` : ""}`,
+        message: `رجع يفتح ${window.location.pathname}${safeGeo.city ? ` (${safeGeo.city})` : ""} · ${base.device}${base.os ? ` (${base.os})` : ""}${srcText}`,
+        priority: 4,
+        tags: ["repeat", "eyes"],
       });
     } else {
       notify("visit", "New visit", `New visit on ${window.location.pathname}${where} · ${base.device}`, "👁");
@@ -422,6 +584,9 @@ function toField(v) {
 // fired while the tab is hiding/closing, where the Firestore SDK may not flush.
 export function beaconEvent(type, extra = {}) {
   if (trackingDisabled()) return;
+  if (type === "video_watch" && extra && (extra.title || extra.videoId)) {
+    recordSessionVideo(extra.title || extra.videoId, extra.seconds || 0, !!extra.completed);
+  }
   const fields = {
     ...Object.fromEntries(Object.entries(trafficFields()).map(([k, v]) => [k, toField(v)])),
     type: toField(type),
@@ -447,14 +612,46 @@ export function setWatchFlush(fn) {
 
 let sessionStarted = false;
 let visStart = null;
+let hiddenAt = 0;
 
 function flushSession(reason) {
   if (visStart == null) return;
   const secs = (Date.now() - visStart) / 1000;
   visStart = null;
+  hiddenAt = Date.now();
   // Flush any in-progress video watch first, so watch depth survives a tab close.
   try { if (watchFlush) watchFlush(); } catch {}
   if (secs >= 1) beaconEvent("session_end", { seconds: secs, reason });
+
+  // Send a concise Exit Summary Report to the owner's phone via sendBeacon (/api/notify)
+  // whenever the visitor stayed >= 5s OR interacted with anything meaningful.
+  const hadActivity =
+    sessionLog.sectors.size > 0 ||
+    sessionLog.videos.size > 0 ||
+    sessionLog.brands.size > 0 ||
+    sessionLog.packages.size > 0 ||
+    sessionLog.waClicks.length > 0 ||
+    sessionLog.briefs.length > 0 ||
+    sessionLog.cv > 0 ||
+    sessionLog.email > 0 ||
+    sessionLog.reelUnmuted ||
+    sessionLog.maxScroll >= 50 ||
+    sessionLog.pages.size > 1;
+
+  if (!trackingDisabled() && (secs >= 5 || hadActivity)) {
+    const cfg = sessionLog.pushCfg || pushConfigMem;
+    if (cfg && cfg.pushEnabled) {
+      const report = buildExitSummary(secs);
+      sendPhonePush(cfg, {
+        kind: "exit_summary",
+        title: report.title,
+        message: report.message,
+        priority: report.priority,
+        tags: ["clipboard"],
+      });
+      resetSessionActivity();
+    }
+  }
 }
 
 export function startSessionClock() {
@@ -464,8 +661,15 @@ export function startSessionClock() {
   if (document.visibilityState === "visible") visStart = Date.now();
   document.addEventListener("visibilitychange", () => {
     if (trackingDisabled()) return;
-    if (document.visibilityState === "hidden") flushSession("hidden");
-    else if (visStart == null) visStart = Date.now();
+    if (document.visibilityState === "hidden") {
+      flushSession("hidden");
+    } else if (visStart == null) {
+      visStart = Date.now();
+      // If the visitor returns to a backgrounded tab after 3+ minutes, count & notify as a return visit!
+      if (hiddenAt && Date.now() - hiddenAt >= RETURN_GAP_MS) {
+        trackVisit({ forceReturn: true });
+      }
+    }
   });
   window.addEventListener("pagehide", () => {
     if (trackingDisabled()) return;
@@ -486,12 +690,14 @@ export function bumpLogoViews(logoId) {
 
 export function trackLogoOpen(l) {
   bumpLogoViews(l.id);
+  if (l && l.name) sessionLog.brands.add(String(l.name));
   logEvent("brand_open", { logoId: l.id, name: l.name || "" });
   notify("brand_open", "Brand opened", `Opened ${l.name || "a brand logo"}`, "\u{1F3E2}");
 }
 
 export function trackCvDownload() {
   if (trackingDisabled()) return;
+  sessionLog.cv += 1;
   getFbReady().then(({ db, fs }) => {
     if (trackingDisabled()) return;
     return fs.setDoc(fs.doc(db, "Cv", CV_DOC), { views: fs.increment(1) }, { merge: true });
@@ -509,6 +715,7 @@ export function trackCvDownload() {
 
 export function trackWatch(v, seconds, completed, followed) {
   if (trackingDisabled()) return;
+  recordSessionVideo(v.title || v.id || "", seconds, completed);
   logEvent("video_watch", {
     videoId: v.id || v.url || "",
     title: v.title || "",
@@ -523,6 +730,7 @@ export function trackWatch(v, seconds, completed, followed) {
 
 export function trackSectorOpen(sectorKey, sectorLabel = "") {
   if (trackingDisabled() || !sectorKey) return;
+  sessionLog.sectors.add(String(sectorLabel || sectorKey));
   logEvent("sector_open", { sector: String(sectorKey), sectorLabel: String(sectorLabel || sectorKey) });
 }
 
@@ -540,6 +748,7 @@ export function trackWhatsappClick(source, meta = {}) {
   // Use Firebase JS SDK (immune to REST API 429s; target="_blank" keeps tab open).
   logEvent("whatsapp_click", cleanMeta);
   const detail = cleanMeta.title || cleanMeta.label || cleanMeta.brandName || cleanMeta.sector || cleanMeta.packageKey || cleanMeta.source;
+  sessionLog.waClicks.push(detail);
   notify("whatsapp", "WhatsApp Click", `Clicked WhatsApp (${detail})`, "💬", cleanMeta);
   triggerPhonePush({
     kind: "whatsapp",
@@ -552,12 +761,14 @@ export function trackWhatsappClick(source, meta = {}) {
 
 export function trackPackageClick(packageKey, title = "") {
   if (trackingDisabled()) return;
+  sessionLog.packages.add(String(title || packageKey || "باقة"));
   logEvent("package_click", { packageKey: String(packageKey || ""), title: String(title || "") });
   trackWhatsappClick("package", { packageKey, label: title || packageKey });
 }
 
 export function trackEmailAction(action = "copy") {
   if (trackingDisabled()) return;
+  sessionLog.email += 1;
   logEvent("email_action", { action: String(action) });
   notify("email", "Email Contact", action === "copy" ? "Visitor copied your email" : "Visitor clicked Email link", "✉️", { action });
 }
@@ -568,6 +779,10 @@ export function trackShowreelEvent(action, extra = {}) {
   const key = String(action);
   if (reelMilestones.has(key)) return;
   reelMilestones.add(key);
+  if (key === "unmute") sessionLog.reelUnmuted = true;
+  if (key === "progress_25") sessionLog.reelMax = Math.max(sessionLog.reelMax, 25);
+  if (key === "progress_50") sessionLog.reelMax = Math.max(sessionLog.reelMax, 50);
+  if (key === "progress_100") sessionLog.reelMax = 100;
   logEvent("showreel_event", { action: key, ...extra });
 }
 
@@ -587,6 +802,7 @@ export function trackBriefSubmit(brief) {
   // Use Firebase JS SDK (immune to REST API 429s) + notify owner immediately.
   logEvent("brief_submitted", payload);
   const summary = `${payload.industryLabel || payload.industry} · ${payload.serviceLabel || payload.service} · ${payload.marketLabel || payload.market}${payload.brandName ? ` (${payload.brandName})` : ""}`;
+  sessionLog.briefs.push(summary);
   notify("brief", "🔥 New Project Brief", summary, "🔥", payload);
   triggerPhonePush({
     kind: "brief",
@@ -614,6 +830,7 @@ export function startScrollTracking() {
       const k = `${path}:${mark}`;
       if (pct >= mark && !scrollSent.has(k)) {
         scrollSent.add(k);
+        sessionLog.maxScroll = Math.max(sessionLog.maxScroll, mark);
         logEvent("scroll_depth", { depth: mark });
       }
     }

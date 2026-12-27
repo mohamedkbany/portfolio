@@ -26,6 +26,7 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
   const [pushEnabled, setPushEnabled] = useState(Boolean(siteConfig.pushEnabled));
   const [ntfyTopic, setNtfyTopic] = useState(() => siteConfig.ntfyTopic || generateSecretTopic());
   const [pushVisits, setPushVisits] = useState(siteConfig.pushVisits !== false);
+  const [pushExitReport, setPushExitReport] = useState(siteConfig.pushExitReport !== false);
   const [pushClientLinks, setPushClientLinks] = useState(siteConfig.pushClientLinks !== false);
   const [pushWhatsapp, setPushWhatsapp] = useState(siteConfig.pushWhatsapp !== false);
   const [pushBriefs, setPushBriefs] = useState(siteConfig.pushBriefs !== false);
@@ -66,6 +67,7 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
           pushEnabled,
           ntfyTopic: cleanTopic,
           pushVisits,
+          pushExitReport,
           pushClientLinks,
           pushWhatsapp,
           pushBriefs,
@@ -382,7 +384,11 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
             </label>
             <label className="push-check">
               <input type="checkbox" checked={pushVisits} onChange={(e) => setPushVisits(e.target.checked)} />
-              <span>👁 {t("Every new visit (country & page)", "كل زيارة جديدة (الدولة والصفحة)")}</span>
+              <span>👁 {t("Every visit & returning visitors", "كل زيارة جديدة + عودة الزائر")}</span>
+            </label>
+            <label className="push-check">
+              <input type="checkbox" checked={pushExitReport} onChange={(e) => setPushExitReport(e.target.checked)} />
+              <span>📋 {t("Exit summary report (what they did inside)", "تقرير ملخص بعد خروج الزائر (عمل إيه جوا)")}</span>
             </label>
             <label className="push-check">
               <input type="checkbox" checked={pushClientLinks} onChange={(e) => setPushClientLinks(e.target.checked)} />
