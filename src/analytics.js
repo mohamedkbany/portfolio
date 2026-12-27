@@ -3,6 +3,7 @@ import { ADMIN_EMAIL, CV_DOC, FB_PROJECT_ID, FB_API_KEY } from "./firebase-meta"
 import { SITE_CONFIG_DOC_ID } from "./sectors";
 import { getCachedVideos } from "./dataCache";
 import { isLikelyBot, sendPhonePush } from "./pushNotify";
+import { initGa4, ga4Event, ga4PageView, disableGa4 } from "./ga4";
 
 const PROD_HOST = "mohamedkbany.vercel.app";
 
@@ -148,12 +149,22 @@ export function setTrackingOptOut(on) {
     if (on) {
       localStorage.setItem("mk_optout", "1");
       writeOptOutCookie(true);
+      disableGa4();
     } else {
       localStorage.removeItem("mk_optout");
       sessionStorage.removeItem("mk_optout_session");
       writeOptOutCookie(false);
     }
   } catch {}
+}
+
+export function trackRouteChange(fullPath, title = "") {
+  try {
+    const pathname = String(fullPath || window.location.pathname).split("?")[0];
+    if (pathname) sessionLog.pages.add(pathname);
+  } catch {}
+  if (trackingDisabled() || isOwnerSession()) return;
+  ga4PageView(fullPath || window.location.pathname + window.location.search, title);
 }
 
 let memVisitorId = null;
@@ -197,11 +208,13 @@ export function trackVideoOpen(v) {
   if (newlyQuarantined) logEvent("session_quarantine", { reason, reviewStatus: "pending", openingsIn60s: state.opens.length });
   recordSessionVideo(v.title || v.id || "", 0, false);
   logEvent("video_open", { videoId: v.id || v.url || "", title: v.title || "", category: v.category || "", format: v.type || "" });
+  ga4Event("video_start", { video_id: v.id || v.url || "", video_title: v.title || "", video_category: v.category || "", video_format: v.type || "" });
 }
 export function trackMeasuredView(v, seconds, playbackId) {
   if (trackingDisabled() || seconds < VIEW_SECONDS || !v.id) return;
   recordSessionVideo(v.title || v.id || "", seconds, false);
   logEvent("video_view", { videoId: v.id, title: v.title || "", category: v.category || "", measuredSeconds: Math.floor(seconds), playbackId });
+  ga4Event("video_engaged_view", { video_id: v.id, video_title: v.title || "", video_category: v.category || "", watch_seconds: Math.floor(seconds) });
   if (!trafficState().quarantined) {
     notify("video_view", "Video viewed", `Measured playback: ${v.title || "video"}`, "▶", { videoId: v.id, title: v.title || "" });
     triggerPhonePush({
@@ -474,7 +487,19 @@ export function trackVisit(opts = {}) {
   const forceReturn = Boolean(opts && opts.forceReturn);
   const lastVisitAt = Number(sessionStorage.getItem("mk_visit_at") || "0");
   if (!forceReturn && lastVisitAt && Date.now() - lastVisitAt < RETURN_GAP_MS) {
-    // Same active browsing session (just navigating between internal pages); do not re-alert.
+    // Same active browsing session (just navigating between internal pages or reloading);
+    // keep GA4 initialized after a hard reload without re-alerting the phone.
+    getPushConfig()
+      .then((cfg) => {
+        if (!trackingDisabled() && !isOwnerSession()) {
+          const camp = getActiveCampaign();
+          initGa4(cfg?.ga4Id, {
+            lang: document.documentElement.lang === "ar" ? "ar" : "en",
+            client: camp.clientTag || camp.utmCampaign || "",
+          });
+        }
+      })
+      .catch(() => {});
     return;
   }
   sessionStorage.setItem("mk_visit_at", String(Date.now()));
@@ -502,6 +527,7 @@ export function trackVisit(opts = {}) {
     const ipGuardOn = pushCfg?.excludeOwnerIps !== false;
     if (!liveTestMode && ipGuardOn && geo.ip && ownerIps.includes(geo.ip) && !ownVisitsEnabled()) {
       try { sessionStorage.setItem("mk_optout_session", "1"); } catch {}
+      disableGa4();
       return;
     }
     const safeGeo = {
@@ -511,9 +537,18 @@ export function trackVisit(opts = {}) {
     };
     sessionLog.geo = safeGeo;
     sessionLog.pushCfg = pushCfg;
+    const clientName = base.clientTag || base.utmCampaign || "";
+    initGa4(pushCfg?.ga4Id, {
+      lang: document.documentElement.lang === "ar" ? "ar" : "en",
+      client: clientName,
+    });
+    if (clientName) {
+      ga4Event("client_link_open", { client_tag: clientName, visit_number: visitNumber, returning: isReturning });
+    } else if (isReturning) {
+      ga4Event("returning_visitor", { visit_number: visitNumber });
+    }
     logEvent("visit", { ...base, ...safeGeo, visitNumber, returning: isReturning });
     const where = safeGeo.country ? ` · ${safeGeo.country}${safeGeo.city ? ` (${safeGeo.city})` : ""}` : "";
-    const clientName = base.clientTag || base.utmCampaign || "";
     const srcText = base.source && base.source !== "direct" ? ` · من ${base.source}` : "";
     if (clientName) {
       const returnBadge = isReturning ? ` (المرة #${visitNumber} 🔄)` : "";
@@ -692,6 +727,7 @@ export function trackLogoOpen(l) {
   bumpLogoViews(l.id);
   if (l && l.name) sessionLog.brands.add(String(l.name));
   logEvent("brand_open", { logoId: l.id, name: l.name || "" });
+  ga4Event("brand_open", { brand_id: l.id || "", brand_name: l.name || "" });
   notify("brand_open", "Brand opened", `Opened ${l.name || "a brand logo"}`, "\u{1F3E2}");
 }
 
@@ -703,6 +739,7 @@ export function trackCvDownload() {
     return fs.setDoc(fs.doc(db, "Cv", CV_DOC), { views: fs.increment(1) }, { merge: true });
   }).catch(() => {});
   logEvent("cv_download");
+  ga4Event("cv_download", { file_name: "Mohamed_Kbany_CV.pdf" });
   notify("cv", "CV Download", "Someone downloaded your CV.", "\u{1F4C4}");
   triggerPhonePush({
     kind: "cv",
@@ -724,6 +761,13 @@ export function trackWatch(v, seconds, completed, followed) {
     completed: !!completed,
     followed: !!followed,
   });
+  ga4Event("video_watch_progress", {
+    video_id: v.id || v.url || "",
+    video_title: v.title || "",
+    video_category: v.category || "",
+    watch_seconds: Math.round(seconds),
+    completed: !!completed,
+  });
 }
 
 // --- Lead Intent & Conversion Tracking v3 ---
@@ -732,6 +776,7 @@ export function trackSectorOpen(sectorKey, sectorLabel = "") {
   if (trackingDisabled() || !sectorKey) return;
   sessionLog.sectors.add(String(sectorLabel || sectorKey));
   logEvent("sector_open", { sector: String(sectorKey), sectorLabel: String(sectorLabel || sectorKey) });
+  ga4Event("sector_open", { sector: String(sectorKey), sector_label: String(sectorLabel || sectorKey) });
 }
 
 export function trackWhatsappClick(source, meta = {}) {
@@ -747,6 +792,14 @@ export function trackWhatsappClick(source, meta = {}) {
   };
   // Use Firebase JS SDK (immune to REST API 429s; target="_blank" keeps tab open).
   logEvent("whatsapp_click", cleanMeta);
+  ga4Event("whatsapp_click", {
+    source: cleanMeta.source,
+    sector: cleanMeta.sector || "",
+    video_title: cleanMeta.title || "",
+    package_key: cleanMeta.packageKey || "",
+    brand_name: cleanMeta.brandName || "",
+    label: cleanMeta.label || "",
+  });
   const detail = cleanMeta.title || cleanMeta.label || cleanMeta.brandName || cleanMeta.sector || cleanMeta.packageKey || cleanMeta.source;
   sessionLog.waClicks.push(detail);
   notify("whatsapp", "WhatsApp Click", `Clicked WhatsApp (${detail})`, "💬", cleanMeta);
@@ -763,6 +816,7 @@ export function trackPackageClick(packageKey, title = "") {
   if (trackingDisabled()) return;
   sessionLog.packages.add(String(title || packageKey || "باقة"));
   logEvent("package_click", { packageKey: String(packageKey || ""), title: String(title || "") });
+  ga4Event("select_promotion", { promotion_id: String(packageKey || ""), promotion_name: String(title || packageKey || "") });
   trackWhatsappClick("package", { packageKey, label: title || packageKey });
 }
 
@@ -770,6 +824,7 @@ export function trackEmailAction(action = "copy") {
   if (trackingDisabled()) return;
   sessionLog.email += 1;
   logEvent("email_action", { action: String(action) });
+  ga4Event("email_contact", { action: String(action) });
   notify("email", "Email Contact", action === "copy" ? "Visitor copied your email" : "Visitor clicked Email link", "✉️", { action });
 }
 
@@ -784,6 +839,7 @@ export function trackShowreelEvent(action, extra = {}) {
   if (key === "progress_50") sessionLog.reelMax = Math.max(sessionLog.reelMax, 50);
   if (key === "progress_100") sessionLog.reelMax = 100;
   logEvent("showreel_event", { action: key, ...extra });
+  ga4Event("showreel_interaction", { action: key });
 }
 
 export function trackBriefSubmit(brief) {
@@ -801,6 +857,16 @@ export function trackBriefSubmit(brief) {
   };
   // Use Firebase JS SDK (immune to REST API 429s) + notify owner immediately.
   logEvent("brief_submitted", payload);
+  ga4Event("generate_lead", {
+    lead_source: "quick_brief_15s",
+    industry: payload.industry,
+    industry_label: payload.industryLabel,
+    service: payload.service,
+    service_label: payload.serviceLabel,
+    market: payload.market,
+    market_label: payload.marketLabel,
+    brand_name: payload.brandName,
+  });
   const summary = `${payload.industryLabel || payload.industry} · ${payload.serviceLabel || payload.service} · ${payload.marketLabel || payload.market}${payload.brandName ? ` (${payload.brandName})` : ""}`;
   sessionLog.briefs.push(summary);
   notify("brief", "🔥 New Project Brief", summary, "🔥", payload);
@@ -832,6 +898,7 @@ export function startScrollTracking() {
         scrollSent.add(k);
         sessionLog.maxScroll = Math.max(sessionLog.maxScroll, mark);
         logEvent("scroll_depth", { depth: mark });
+        ga4Event("portfolio_scroll", { percent_scrolled: mark });
       }
     }
   };

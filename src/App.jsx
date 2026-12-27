@@ -4,7 +4,7 @@ import { ADMIN_EMAIL } from "./firebase-meta";
 import Home from "./pages/Home";
 import pageMetadata from "./page-metadata.json";
 import { consumeOwnerRedirect, startOwnerAutoSignIn } from "./ownerTools";
-import { startHeartbeat, startSessionClock, startScrollTracking, setTrackingOptOut, trackWhatsappClick } from "./analytics";
+import { startHeartbeat, startSessionClock, startScrollTracking, setTrackingOptOut, trackWhatsappClick, trackRouteChange } from "./analytics";
 
 const Works = lazy(() => import("./pages/Works"));
 const IndustryPage = lazy(() => import("./pages/IndustryPage"));
@@ -158,30 +158,32 @@ export function AdminPill() {
 }
 
 function PageMetadata() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   useEffect(() => {
     const m = pageMetadata.find((p) => p.path === pathname);
-    if (!m) return;
-    document.title = m.title;
-    const enPath = m.lang === "en" ? m.path : m.alt;
-    const arPath = m.lang === "ar" ? m.path : m.alt;
-    const content = {
-      description: m.description,
-      "og:locale": m.lang === "ar" ? "ar_AR" : "en_US",
-      "og:title": m.title,
-      "og:description": m.description,
-      "og:url": location.origin + pathname,
-      "twitter:title": m.title,
-      "twitter:description": m.description,
-    };
-    Object.entries(content).forEach(([key, value]) =>
-      document.querySelector(`meta[name="${key}"],meta[property="${key}"]`)?.setAttribute("content", value)
-    );
-    document.querySelector('link[rel="canonical"]')?.setAttribute("href", location.origin + pathname);
-    document.querySelector('link[rel="alternate"][hreflang="en"]')?.setAttribute("href", location.origin + enPath);
-    document.querySelector('link[rel="alternate"][hreflang="ar"]')?.setAttribute("href", location.origin + arPath);
-    document.querySelector('link[rel="alternate"][hreflang="x-default"]')?.setAttribute("href", location.origin + enPath);
-  }, [pathname]);
+    if (m) {
+      document.title = m.title;
+      const enPath = m.lang === "en" ? m.path : m.alt;
+      const arPath = m.lang === "ar" ? m.path : m.alt;
+      const content = {
+        description: m.description,
+        "og:locale": m.lang === "ar" ? "ar_AR" : "en_US",
+        "og:title": m.title,
+        "og:description": m.description,
+        "og:url": location.origin + pathname,
+        "twitter:title": m.title,
+        "twitter:description": m.description,
+      };
+      Object.entries(content).forEach(([key, value]) =>
+        document.querySelector(`meta[name="${key}"],meta[property="${key}"]`)?.setAttribute("content", value)
+      );
+      document.querySelector('link[rel="canonical"]')?.setAttribute("href", location.origin + pathname);
+      document.querySelector('link[rel="alternate"][hreflang="en"]')?.setAttribute("href", location.origin + enPath);
+      document.querySelector('link[rel="alternate"][hreflang="ar"]')?.setAttribute("href", location.origin + arPath);
+      document.querySelector('link[rel="alternate"][hreflang="x-default"]')?.setAttribute("href", location.origin + enPath);
+    }
+    trackRouteChange(pathname + (search || ""), m ? m.title : document.title);
+  }, [pathname, search]);
   return null;
 }
 

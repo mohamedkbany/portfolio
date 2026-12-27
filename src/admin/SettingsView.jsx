@@ -2,9 +2,10 @@ import { useState } from "react";
 import { db, CV_DOC } from "../firebase";
 import { doc, setDoc, updateDoc, deleteField, serverTimestamp } from "firebase/firestore";
 import { SITE_CONFIG_DOC_ID } from "../sectors";
-import { copyText } from "../siteConfig";
+import { copyText, GA4_ID, GA4_DASHBOARD_URL } from "../siteConfig";
 import { invalidateVideosCache } from "../dataCache";
 import { resolveGeo } from "../analytics";
+import { isValidGa4Id } from "../ga4";
 import {
   generateSecretTopic,
   isValidTopic,
@@ -21,6 +22,7 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
   const deletedVideos = videos.filter((v) => !v.id.startsWith("_") && v.deleted);
 
   const [clarityId, setClarityId] = useState(siteConfig.clarityId || "");
+  const [ga4Id, setGa4Id] = useState(siteConfig.ga4Id !== undefined ? siteConfig.ga4Id : GA4_ID || "");
   const [showreelUrl, setShowreelUrl] = useState(siteConfig.showreelUrl || "");
   const [showreelPoster, setShowreelPoster] = useState(siteConfig.showreelPoster || "");
   const [pushEnabled, setPushEnabled] = useState(Boolean(siteConfig.pushEnabled));
@@ -198,6 +200,33 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
     setBusy(false);
   }
 
+  async function saveGa4(e) {
+    e.preventDefault();
+    const cleaned = ga4Id.trim().toUpperCase();
+    if (cleaned && !isValidGa4Id(cleaned)) {
+      setMsg(t("Enter a valid Google Analytics 4 Measurement ID (starts with G-, e.g. G-XXXXXXXXXX).", "أدخل كود قياس Google Analytics 4 صحيح (يبدأ بـ G- مثل G-XXXXXXXXXX)."));
+      return;
+    }
+    setBusy(true);
+    try {
+      await setDoc(
+        doc(db, "videos", SITE_CONFIG_DOC_ID),
+        { category: "_config", ga4Id: cleaned, updatedAt: serverTimestamp() },
+        { merge: true }
+      );
+      invalidateVideosCache();
+      setMsg(
+        cleaned
+          ? t("Google Analytics 4 (GA4) activated live! Real-time reports & full events are now tracking.", "تم تفعيل Google Analytics 4 لايف! هتبدأ كل التحليلات والأحداث تظهر في لوحة جوجل خلال دقائق.")
+          : t("Google Analytics 4 disabled.", "تم إيقاف Google Analytics 4.")
+      );
+      reload();
+    } catch (err) {
+      setMsg("Error: " + (err.message || "failed"));
+    }
+    setBusy(false);
+  }
+
   async function saveShowreel(e) {
     e.preventDefault();
     setBusy(true);
@@ -309,7 +338,7 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
   return (
     <div>
       <div className="view-head">
-        <h3>⚙️ {t("Settings, Clarity & CV", "الإعدادات و Clarity و CV")}</h3>
+        <h3>⚙️ {t("Settings, Analytics & CV", "الإعدادات والتحليلات و CV")}</h3>
       </div>
 
       {msg && <p className="msg">{msg}</p>}
@@ -512,6 +541,51 @@ export default function SettingsView({ cv, videos, reload, msg, setMsg, ar }) {
           <button type="submit" className="btn primary" disabled={busy}>
             {t("Save Clarity ID", "حفظ وتفعيل Clarity")}
           </button>
+          {siteConfig.clarityId && (
+            <a
+              className="btn"
+              href={`https://clarity.microsoft.com/projects/view/${siteConfig.clarityId}/dashboard`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              ↗ {t("Open Clarity", "افتح Clarity")}
+            </a>
+          )}
+        </form>
+      </div>
+
+      {/* Google Analytics 4 (GA4) Panel */}
+      <div className="panel">
+        <div className="view-head">
+          <h4>📊 Google Analytics 4 ({t("Full Traffic, Sources & Conversions", "تحليل شامل للزوار والمصادر والتحويلات")})</h4>
+          <span className={`lead-pill ${(siteConfig.ga4Id !== undefined ? siteConfig.ga4Id : GA4_ID) ? "hot" : ""}`}>
+            {(siteConfig.ga4Id !== undefined ? siteConfig.ga4Id : GA4_ID) ? `✓ ${t("Active", "مفعّل")}` : t("Not connected yet", "بانتظار الكود")}
+          </span>
+        </div>
+        <p className="muted" style={{ marginBottom: 10 }}>
+          {t(
+            "Tracks countries, traffic sources, pages, video plays, showreel engagement, WhatsApp clicks, 15s briefs (generate_lead), and CV downloads — while excluding your own visits & bots automatically.",
+            "يحلل الدول ومصادر الزيارات (إنستجرام / جوجل / واتساب) والصفحات ومشاهدات الفيديوهات ونقرات واتساب والبريف السريع وتحميلات CV — مع استبعاد زياراتك والبوتات تلقائياً."
+          )}
+        </p>
+        <form className="add-form" onSubmit={saveGa4} style={{ marginTop: 10 }}>
+          <input
+            dir="ltr"
+            placeholder="GA4 Measurement ID (e.g. G-XXXXXXXXXX)"
+            value={ga4Id}
+            onChange={(e) => setGa4Id(e.target.value)}
+          />
+          <button type="submit" className="btn primary" disabled={busy}>
+            {t("Save GA4 ID", "حفظ وتفعيل GA4")}
+          </button>
+          <a
+            className="btn"
+            href={GA4_DASHBOARD_URL}
+            target="_blank"
+            rel="noreferrer"
+          >
+            ↗ {t("Open GA4", "افتح Google Analytics")}
+          </a>
         </form>
       </div>
 

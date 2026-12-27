@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { eventSession, quarantinedSessions } from "../traffic-policy";
 import { thumb, ytId, thumbFallback } from "../youtube";
-import { INDUSTRIES } from "../sectors";
-import { copyText } from "../siteConfig";
+import { INDUSTRIES, SITE_CONFIG_DOC_ID } from "../sectors";
+import { copyText, GA4_DASHBOARD_URL } from "../siteConfig";
 import {
   DAY,
   buildDemandStats,
@@ -272,6 +272,10 @@ export default function LeadsAnalyticsView({ events, videos, logos, cvViews, ref
   const sourceRows = Object.values(sourceMap).sort((a, b) => b.count - a.count);
 
   const activeVideos = videos.filter((v) => !v.id.startsWith("_") && !v.deleted);
+  const siteConfig = videos.find((v) => v.id === SITE_CONFIG_DOC_ID) || {};
+  const clarityUrl = siteConfig.clarityId
+    ? `https://clarity.microsoft.com/projects/view/${siteConfig.clarityId}/dashboard`
+    : "https://clarity.microsoft.com/";
   const topVideos = [...activeVideos].sort((a, b) => (b.views || 0) - (a.views || 0));
 
   const watchByVideo = {};
@@ -293,10 +297,26 @@ export default function LeadsAnalyticsView({ events, videos, logos, cvViews, ref
     <div>
       <div className="view-head">
         <h3>📊 {t("Leads & Analytics", "العملاء والتحليلات")}</h3>
-        <span className="muted">
-          {t("Updated", "آخر تحديث")} {refreshedAt} · {t("Recent 800 events", "آخر 800 حدث (سريع وموفر)")}
-        </span>
+        <div className="order-actions" style={{ marginTop: 0 }}>
+          <a className="btn" href={GA4_DASHBOARD_URL} target="_blank" rel="noreferrer">
+            📊 {t("Google Analytics", "جوجل أناليتكس")} ↗
+          </a>
+          <a className="btn" href={clarityUrl} target="_blank" rel="noreferrer">
+            🔍 {t("Clarity Replays", "تسجيلات Clarity")} ↗
+          </a>
+          <a
+            className="btn"
+            href="https://search.google.com/search-console?resource_id=https%3A%2F%2Fmohamedkbany.vercel.app%2F"
+            target="_blank"
+            rel="noreferrer"
+          >
+            🔎 {t("Search Console", "نتائج جوجل")} ↗
+          </a>
+        </div>
       </div>
+      <p className="muted" style={{ marginBottom: 12 }}>
+        {t("Updated", "آخر تحديث")} {refreshedAt} · {t("Recent 800 events", "آخر 800 حدث (سريع وموفر)")}
+      </p>
 
       {/* Today Cairo Strip */}
       <div className="panel today-panel">

@@ -46,8 +46,10 @@ export async function copyText(text) {
 }
 
 // Optional links & analytics integrations.
-// CLARITY_ID can be set here OR saved live from Admin -> Settings (stored in videos/_siteConfig).
+// CLARITY_ID and GA4_ID can be set here OR saved live from Admin -> Settings (stored in videos/_siteConfig).
 export const CLARITY_ID = "";
+export const GA4_ID = "G-R5V7Q6W1CQ";
+export const GA4_DASHBOARD_URL = "https://analytics.google.com/analytics/web/#/a422040227p571725589/reports/intelligenthome";
 export const BOOKING_URL = "";
 export const SOCIAL_LINKS = [
   // { id: "youtube", label: "YouTube", href: "https://youtube.com/@..." },
