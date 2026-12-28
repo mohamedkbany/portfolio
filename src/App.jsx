@@ -96,7 +96,9 @@ function WhatsAppFloat() {
 export { WA, WhatsAppFloat };
 
 export const ADMIN_HOST = "mk-admin-7f3a9c.vercel.app";
-const isAdminHost = window.location.hostname === ADMIN_HOST;
+const isAdminHost =
+  window.location.hostname === ADMIN_HOST ||
+  window.location.hostname.startsWith("mk-admin-7f3a9c-");
 
 // Arriving from the admin app (?from=admin) or exclusion link (?notrack=1):
 // persist opt-out in localStorage + cookie and strip the param so shared links never leak it.
