@@ -291,7 +291,10 @@ export default function PlayerOverlay({
         className="lightbox-inner player-shell"
         ref={wrapRef}
         dir={ar ? "rtl" : "ltr"}
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) close();
+          else e.stopPropagation();
+        }}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
@@ -324,7 +327,7 @@ export default function PlayerOverlay({
           </div>
         </div>
 
-        <div className="player-stage">
+        <div className="player-stage" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
           {canStep && (
             <button
               type="button"
@@ -404,7 +407,7 @@ export default function PlayerOverlay({
           )}
         </div>
 
-        <div className="player-dock">
+        <div className="player-dock" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
           {canStep && (
             <div className="player-dock-nav">
               <button type="button" className="dock-step" onClick={() => step(-1)}>
