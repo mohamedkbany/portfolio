@@ -45,7 +45,14 @@ export const SUGGESTED_OCCASION_RE =
 // UGC videos that live on Cloudinary rather than in Firestore. They belong to
 // the UGC industry and can be ordered with the rest of it.
 export const SECTOR_EXTRAS_RAW = [{"id": "sector-zahra-0", "title": "Zahrat Haneen - Huggies UGC", "url": "https://res.cloudinary.com/vgnnxs1g/video/upload/v1795386347/zahrat_haneen/ygzlkpcsu7isnxehe9yx.mp4", "category": "ai", "type": "short"}, {"id": "sector-zahra-1", "title": "Zahrat Haneen - Garnier Color Naturals UGC", "url": "https://res.cloudinary.com/vgnnxs1g/video/upload/v1795386351/zahrat_haneen/bjz3fnpp0sxmd3xl1cvh.mp4", "category": "ai", "type": "short"}, {"id": "sector-zahra-2", "title": "Zahrat Haneen - Sunsilk UGC", "url": "https://res.cloudinary.com/vgnnxs1g/video/upload/v1795386353/zahrat_haneen/yvzfzmk2ak0sbkyx4pon.mp4", "category": "ai", "type": "short"}, {"id": "sector-zahra-3", "title": "Zahrat Haneen - Isilac UGC", "url": "https://res.cloudinary.com/vgnnxs1g/video/upload/v1795386355/zahrat_haneen/sidudt4nrazk2yj5moul.mp4", "category": "ai", "type": "short"}, {"id": "sector-zahra-4", "title": "Zahrat Haneen - NAN Optipro UGC", "url": "https://res.cloudinary.com/vgnnxs1g/video/upload/v1795386357/zahrat_haneen/fnvmcmh9giksxgbw4xut.mp4", "category": "ai", "type": "short"}, {"id": "sector-zahra-5", "title": "Zahrat Haneen - Bambi UGC", "url": "https://res.cloudinary.com/vgnnxs1g/video/upload/v1795386359/zahrat_haneen/izcstjonfhaljlhfg6qx.mp4", "category": "ai", "type": "short"}];
-export const SECTOR_EXTRAS = SECTOR_EXTRAS_RAW.map((v, i) => ({ ...v, sectors: ["ugc"], sectorRank: { ugc: i * 2 + 0.5 } }));
+const PHARMACY_TOP_UGC = new Set(["sector-zahra-1", "sector-zahra-2", "sector-zahra-3", "sector-zahra-4"]);
+export const SECTOR_EXTRAS = SECTOR_EXTRAS_RAW.map((v, i) => ({
+  ...v,
+  sectors: PHARMACY_TOP_UGC.has(v.id) ? ["ugc", "pharmacy"] : ["ugc"],
+  sectorRank: PHARMACY_TOP_UGC.has(v.id)
+    ? { ugc: i * 2 + 0.5, pharmacy: 14 + i }
+    : { ugc: i * 2 + 0.5 },
+}));
 
 // The rank is stored as a number on newer videos and as a numeric string on
 // older ones, so it is always read as a number here.
