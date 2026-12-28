@@ -36,7 +36,7 @@ let cvFilePromise = null;
 // first tap only, so a visitor who never asks for the CV never downloads it.
 function loadStoredCv() {
   if (!cvFilePromise) {
-    cvFilePromise = import("../firebase-client")
+    cvFilePromise = import("../firebase-lite")
       .then(({ db, getDoc, doc }) => getDoc(doc(db, "Cv", CV_DOC)))
       .then((snap) => (snap.exists() ? snap.data() : null))
       .catch(() => null);
@@ -343,6 +343,7 @@ export default function Home({ ar: arPage = false }) {
   const t = (en, arabic) => (ar ? arabic : en);
 
   const [sector, setSector] = useState(null);
+  const [sectorShown, setSectorShown] = useState(18);
   const [sectorVideo, setSectorVideo] = useState(null);
   const [draftOrder, setDraftOrder] = useState(null);
   const [orderMsg, setOrderMsg] = useState("");
@@ -533,6 +534,7 @@ export default function Home({ ar: arPage = false }) {
     const found = INDUSTRIES.find((x) => x.key === key);
     trackSectorOpen(key, found ? (ar ? found.ar : found.en) : key);
     setSector(key);
+    setSectorShown(18);
     setSectorVideo(null);
     setDraftOrder(null);
     setOrderMsg("");
@@ -855,7 +857,7 @@ export default function Home({ ar: arPage = false }) {
                   )}
                 </p>
               )}
-              {sectorItems.map((v, index) => (
+              {(canEditSector ? sectorItems : sectorItems.slice(0, sectorShown)).map((v, index) => (
                 <div key={v.id}>
                   <button
                     type="button"
@@ -902,6 +904,18 @@ export default function Home({ ar: arPage = false }) {
                 </div>
               ))}
             </div>
+
+            {!canEditSector && sectorItems.length > sectorShown && (
+              <div style={{ display: "flex", justifyContent: "center", margin: "12px 0 4px" }}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setSectorShown((n) => n + 18)}
+                >
+                  {t("Load more work", "عرض المزيد من الأعمال")}
+                </button>
+              </div>
+            )}
 
             <div className="modal-cta-bar">
               <a
@@ -983,6 +997,18 @@ export default function Home({ ar: arPage = false }) {
                 </div>
               ))}
             </div>
+
+            {!canEditSector && sectorItems.length > sectorShown && (
+              <div style={{ display: "flex", justifyContent: "center", margin: "12px 0 4px" }}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setSectorShown((n) => n + 18)}
+                >
+                  {t("Load more work", "عرض المزيد من الأعمال")}
+                </button>
+              </div>
+            )}
 
             <div className="modal-cta-bar">
               <a

@@ -94,13 +94,16 @@ try {
 let cachedAuthRef = null;
 let fbReadyPromise = null;
 
+export function setOwnerAuthRef(authRef) {
+  cachedAuthRef = authRef || null;
+}
+
 function getFbReady() {
   if (!fbReadyPromise) {
-    fbReadyPromise = import("./firebase-client").then(async (fb) => {
-      cachedAuthRef = fb.auth;
-      await fb.auth.authStateReady().catch(() => {});
-      return { db: fb.db, auth: fb.auth, fs: fb };
-    });
+    fbReadyPromise = import("./firebase-lite").then((fb) => ({
+      db: fb.db,
+      fs: fb,
+    }));
   }
   return fbReadyPromise;
 }

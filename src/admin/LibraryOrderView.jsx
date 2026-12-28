@@ -26,10 +26,11 @@ function sectionList(videos, s) {
 }
 
 function moveIn(list, index, dir) {
-  const j = index + dir;
-  if (j < 0 || j >= list.length) return list;
+  const j = Math.max(0, Math.min(list.length - 1, index + dir));
+  if (j === index) return list;
   const next = [...list];
-  [next[index], next[j]] = [next[j], next[index]];
+  const [picked] = next.splice(index, 1);
+  next.splice(j, 0, picked);
   return next;
 }
 
@@ -76,9 +77,393 @@ function PosInput({ index, total, onJump }) {
   );
 }
 
+// Reusable Effortless Reordering List / Visual Grid with:
+// - Search filter (shows true # position)
+// - Tap-to-Move ("✋ نقل" -> "📍 ضع هنا") that works identically on mobile touch & desktop
+// - Quick jump buttons (Top, -5, ↑, ↓, +5) & direct # input
+// - Inline quick transfer popover (change Category or toggle Industries without leaving!)
+// - List / Visual Thumbnail Grid toggle
+function SmartOrderList({
+  items,
+  onChange,
+  ar,
+  busy,
+  onRemove,
+  onQuickTransferCat,
+  onToggleSector,
+  allowTransfer = true,
+}) {
+  const t = (en, arabic) => (ar ? arabic : en);
+  const [filterQ, setFilterQ] = useState("");
+  const [viewMode, setViewMode] = useState("list"); // "list" | "grid"
+  const [pickedId, setPickedId] = useState(null);
+  const [jumpInput, setJumpInput] = useState("");
+  const [justMovedId, setJustMovedId] = useState(null);
+  const [transferId, setTransferId] = useState(null);
+  const [dragIdx, setDragIdx] = useState(null);
+
+  const pickedIdx = pickedId ? items.findIndex((x) => x.id === pickedId) : -1;
+  const pickedItem = pickedIdx >= 0 ? items[pickedIdx] : null;
+
+  function flashMoved(id) {
+    setJustMovedId(id);
+    setTimeout(() => setJustMovedId((cur) => (cur === id ? null : cur)), 1400);
+  }
+
+  function commitMove(fromIdx, toIdx) {
+    const targetItem = items[fromIdx];
+    const next = moveToIndex(items, fromIdx, toIdx);
+    onChange(next);
+    setPickedId(null);
+    setJumpInput("");
+    if (targetItem) flashMoved(targetItem.id);
+  }
+
+  function handleJumpSubmit(e) {
+    e.preventDefault();
+    if (pickedIdx < 0) return;
+    const n = parseInt(jumpInput, 10);
+    if (!Number.isFinite(n) || n < 1 || n > items.length) return;
+    commitMove(pickedIdx, n - 1);
+  }
+
+  const visibleEntries = useMemo(() => {
+    const q = filterQ.trim().toLowerCase();
+    return items
+      .map((item, idx) => ({ item, idx }))
+      .filter(({ item }) => {
+        if (!q) return true;
+        return (
+          (item.title || "").toLowerCase().includes(q) ||
+          (item.url || "").toLowerCase().includes(q) ||
+          (item.category || "").toLowerCase().includes(q)
+        );
+      });
+  }, [items, filterQ]);
+
+  return (
+    <div>
+      {/* Search + View Mode Toolbar */}
+      <div className="order-toolbar">
+        <input
+          className="order-search-input"
+          placeholder={t("🔍 Quick find video to move...", "🔍 ابحث عن فيديو لنقله بسرعة...")}
+          value={filterQ}
+          onChange={(e) => setFilterQ(e.target.value)}
+        />
+        {filterQ && (
+          <button type="button" className="btn" onClick={() => setFilterQ("")}>
+            ✕
+          </button>
+        )}
+        <div className="view-toggle" role="group" aria-label={t("View mode", "طريقة العرض")}>
+          <button
+            type="button"
+            className={viewMode === "list" ? "btn primary" : "btn"}
+            onClick={() => setViewMode("list")}
+          >
+            ☰ {t("List", "قائمة")}
+          </button>
+          <button
+            type="button"
+            className={viewMode === "grid" ? "btn primary" : "btn"}
+            onClick={() => setViewMode("grid")}
+          >
+            ⊞ {t("Thumbnails", "شبكة صور")}
+          </button>
+        </div>
+      </div>
+
+      {/* Sticky Top Tap-to-Move Banner (works on Mobile Touch & Desktop!) */}
+      {pickedItem && (
+        <div className="move-banner" role="region" aria-live="polite">
+          <div className="move-banner-info">
+            {thumb(pickedItem.url) && <img src={thumb(pickedItem.url)} onError={thumbFallback} alt="" />}
+            <div>
+              <strong>✋ {t("Moving:", "جاري نقل:")} {pickedItem.title || ytId(pickedItem.url) || pickedItem.id}</strong>
+              <span className="muted">
+                {t(
+                  `Currently #${pickedIdx + 1} — tap "Place here" on any video, or jump directly:`,
+                  `مركزه الحالي #${pickedIdx + 1} — اضغط «ضع هنا» بجانب أي فيديو، أو انقله مباشرة:`
+                )}
+              </span>
+            </div>
+          </div>
+          <div className="move-banner-actions">
+            <button type="button" className="btn primary" onClick={() => commitMove(pickedIdx, 0)}>
+              ⬆ {t("Top (#1)", "أول القائمة (#1)")}
+            </button>
+            <form onSubmit={handleJumpSubmit} className="move-jump-form">
+              <input
+                type="number"
+                min={1}
+                max={items.length}
+                placeholder={`1–${items.length}`}
+                value={jumpInput}
+                onChange={(e) => setJumpInput(e.target.value)}
+                aria-label={t("Target position", "رقم المركز")}
+              />
+              <button type="submit" className="btn">
+                {t("Go", "انقل")}
+              </button>
+            </form>
+            <button type="button" className="btn" onClick={() => commitMove(pickedIdx, items.length - 1)}>
+              ⬇ {t("Bottom", "آخر القائمة")}
+            </button>
+            <button type="button" className="btn danger" onClick={() => setPickedId(null)}>
+              ✕ {t("Cancel", "إلغاء")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* VISUAL THUMBNAIL GRID MODE */}
+      {viewMode === "grid" ? (
+        <div className="order-visual-grid">
+          {visibleEntries.map(({ item: v, idx: i }) => {
+            const isPicked = pickedId === v.id;
+            const isJust = justMovedId === v.id;
+            return (
+              <div
+                key={v.id}
+                className={
+                  "order-card" +
+                  (isPicked ? " is-picking" : "") +
+                  (isJust ? " just-moved" : "")
+                }
+              >
+                <div className="order-card-media">
+                  {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt="" loading="lazy" />}
+                  <span className="order-card-badge">#{i + 1}</span>
+                </div>
+                <p className="order-card-title">{v.title || ytId(v.url) || v.id}</p>
+                <div className="order-card-actions">
+                  {pickedItem ? (
+                    isPicked ? (
+                      <button type="button" className="btn danger" onClick={() => setPickedId(null)}>
+                        ✕ {t("Cancel", "إلغاء")}
+                      </button>
+                    ) : (
+                      <button type="button" className="btn place-btn" onClick={() => commitMove(pickedIdx, i)}>
+                        📍 {t(`Place at #${i + 1}`, `ضع هنا (#${i + 1})`)}
+                      </button>
+                    )
+                  ) : (
+                    <>
+                      <button type="button" className="btn primary" onClick={() => setPickedId(v.id)}>
+                        ✋ {t("Move", "نقل")}
+                      </button>
+                      <PosInput
+                        index={i}
+                        total={items.length}
+                        onJump={(to) => commitMove(i, to)}
+                      />
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={i === 0}
+                        onClick={() => commitMove(i, 0)}
+                      >
+                        Top
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        /* COMPACT LIST MODE */
+        <div>
+          {visibleEntries.map(({ item: v, idx: i }) => {
+            const isPicked = pickedId === v.id;
+            const isJust = justMovedId === v.id;
+            const isStaticExtra = String(v.id).startsWith("sector-");
+            const vSectors = Array.isArray(v.sectors) ? v.sectors : [];
+            return (
+              <div key={v.id} className="order-row-group">
+                <div
+                  className={
+                    "order-row draggable-row" +
+                    (isPicked ? " is-picking" : "") +
+                    (isJust ? " just-moved" : "")
+                  }
+                  draggable={!pickedItem}
+                  onDragStart={() => setDragIdx(i)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (dragIdx != null && dragIdx !== i) {
+                      commitMove(dragIdx, i);
+                    }
+                    setDragIdx(null);
+                  }}
+                >
+                  <span className="drag-grip" aria-hidden="true">⋮⋮</span>
+                  {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt="" loading="lazy" />}
+                  <PosInput
+                    index={i}
+                    total={items.length}
+                    onJump={(to) => commitMove(i, to)}
+                  />
+                  <span className="order-title">{v.title || ytId(v.url) || v.id}</span>
+                  <span className="order-tools">
+                    {pickedItem ? (
+                      isPicked ? (
+                        <button type="button" className="btn danger" onClick={() => setPickedId(null)}>
+                          ✕ {t("Cancel", "إلغاء")}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn place-btn"
+                          onClick={() => commitMove(pickedIdx, i)}
+                        >
+                          📍 {t("Place here", "ضع هنا")}
+                        </button>
+                      )
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="btn move-pick-btn"
+                          onClick={() => setPickedId(v.id)}
+                          title={t("Tap to pick and place anywhere", "اضغط لاختيار الفيديو ثم ضعه في أي مكان")}
+                        >
+                          ✋ {t("Move", "نقل")}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => commitMove(i, 0)}
+                          disabled={i === 0}
+                          title={t("Pin to #1", "أول القائمة")}
+                        >
+                          Top
+                        </button>
+                        <button
+                          type="button"
+                          className="btn step-5"
+                          onClick={() => { onChange(moveIn(items, i, -5)); flashMoved(v.id); }}
+                          disabled={i === 0}
+                          title={t("Jump up 5", "اطلع 5")}
+                        >
+                          -5
+                        </button>
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => { onChange(moveIn(items, i, -1)); flashMoved(v.id); }}
+                          disabled={i === 0}
+                          aria-label={t("Move up", "لفوق")}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => { onChange(moveIn(items, i, 1)); flashMoved(v.id); }}
+                          disabled={i === items.length - 1}
+                          aria-label={t("Move down", "لتحت")}
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          className="btn step-5"
+                          onClick={() => { onChange(moveIn(items, i, 5)); flashMoved(v.id); }}
+                          disabled={i === items.length - 1}
+                          title={t("Jump down 5", "انزل 5")}
+                        >
+                          +5
+                        </button>
+                        {allowTransfer && !isStaticExtra && (
+                          <button
+                            type="button"
+                            className={transferId === v.id ? "btn primary" : "btn"}
+                            disabled={busy}
+                            onClick={() => setTransferId(transferId === v.id ? null : v.id)}
+                            title={t("Change section or industries", "نقل لقسم آخر أو تعديل المجالات")}
+                          >
+                            ⇄
+                          </button>
+                        )}
+                        {onRemove && !isStaticExtra && (
+                          <button
+                            type="button"
+                            className="btn danger"
+                            disabled={busy}
+                            onClick={() => onRemove(v)}
+                            title={t("Remove from this industry", "إزالة من المجال فقط")}
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </span>
+                </div>
+
+                {/* Inline Quick Transfer (Change Section AI/Motion/Editing/TV OR Toggle Industries) */}
+                {transferId === v.id && !isStaticExtra && (
+                  <div className="order-quick-transfer">
+                    {onQuickTransferCat && (
+                      <div className="transfer-row">
+                        <span className="muted">{t("Move to section:", "نقل لقسم:")}</span>
+                        {CATS.filter((c) => c !== "home").map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            disabled={busy || v.category === c}
+                            className={v.category === c ? "sector-chip active" : "sector-chip"}
+                            onClick={() => {
+                              onQuickTransferCat(v, c);
+                              setTransferId(null);
+                            }}
+                          >
+                            {v.category === c ? "✓ " : "→ "}
+                            {c.toUpperCase()}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {onToggleSector && (
+                      <div className="transfer-row">
+                        <span className="muted">{t("Industries:", "المجالات:")}</span>
+                        {INDUSTRIES.map((ind) => (
+                          <button
+                            key={ind.key}
+                            type="button"
+                            disabled={busy}
+                            className={vSectors.includes(ind.key) ? "sector-chip active" : "sector-chip"}
+                            onClick={() => onToggleSector(v, ind.key)}
+                          >
+                            {vSectors.includes(ind.key) ? "✓ " : "+ "}
+                            {ar ? ind.ar : ind.en}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {visibleEntries.length === 0 && (
+        <p className="muted" style={{ padding: "14px 4px" }}>
+          {t("No matching videos.", "لا توجد فيديوهات مطابقة للبحث.")}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
   const t = (en, arabic) => (ar ? arabic : en);
-  const [subTab, setSubTab] = useState("library");
+  const [subTab, setSubTab] = useState("industries");
 
   // --- Single Add & Library Search/Filter ---
   const [catFilter, setCatFilter] = useState("ai");
@@ -205,6 +590,23 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
     setBusy(false);
   }
 
+  async function quickTransferCategory(v, nextCat) {
+    if (busy || v.category === nextCat) return;
+    setBusy(true);
+    try {
+      const targetDocs = activeAll.filter((x) => x.category === nextCat);
+      const minOrder = targetDocs.length ? Math.min(...targetDocs.map(orderNum)) : 0;
+      await updateDoc(doc(db, "videos", v.id), { category: nextCat, order: minOrder - 1 });
+      invalidateVideosCache();
+      setDrafts({});
+      setMsg(t(`Moved "${v.title || v.id}" to ${nextCat.toUpperCase()} ✓`, `تم نقل «${v.title || v.id}» إلى قسم ${nextCat.toUpperCase()} ✓`));
+      reload();
+    } catch (e) {
+      setMsg("Error: " + (e.message || "failed"));
+    }
+    setBusy(false);
+  }
+
   async function toggleVideoSector(v, key) {
     if (busy) return;
     setBusy(true);
@@ -305,7 +707,6 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
         const docs = activeAll.filter((v) => v.category === c);
         minByCat[c] = docs.length ? Math.min(...docs.map(orderNum)) : 0;
       });
-      // Reverse order so the first pasted video gets the lowest order (#1)
       [...toAdd].reverse().forEach((item) => {
         const nextOrd = (minByCat[item.category] ?? 0) - 1;
         minByCat[item.category] = nextOrd;
@@ -508,10 +909,10 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
 
       <div className="cat-tabs" style={{ marginBottom: 16 }}>
         {[
-          ["library", `📚 ${t("Library & Quick Add", "المكتبة وإضافة فيديو")}`],
-          ["bulk", `⚡ ${t("Bulk Import (10x)", "إضافة جماعية (10 روابط)")}`],
           ["industries", `📂 ${t("10 Industries Order", "ترتيب الـ 10 مجالات")}`],
           ["sections", `↕ ${t("Sections Order", "ترتيب الأقسام")}`],
+          ["library", `📚 ${t("Library & Quick Add", "المكتبة وإضافة فيديو")}`],
+          ["bulk", `⚡ ${t("Bulk Import (20x)", "إضافة جماعية (20 رابط)")}`],
         ].map(([k, lbl]) => (
           <button
             key={k}
@@ -614,7 +1015,7 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
               return (
                 <div key={v.id} className="admin-row-wrap">
                   <div className="admin-row">
-                    {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt="" />}
+                    {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt="" loading="lazy" />}
                     <input value={v.title ?? ""} onChange={(e) => reload({ ...v, title: e.target.value })} />
                     <select
                       className="inline-select"
@@ -734,7 +1135,7 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
                 {bulkItems.map((item, idx) => (
                   <div key={item.id} className="admin-row-wrap">
                     <div className="admin-row" style={{ opacity: item.duplicate ? 0.5 : 1 }}>
-                      <img src={thumb(item.url)} onError={thumbFallback} alt="" />
+                      <img src={thumb(item.url)} onError={thumbFallback} alt="" loading="lazy" />
                       <input
                         value={item.title}
                         onChange={(e) =>
@@ -808,60 +1209,14 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
       {subTab === "industries" && (
         <div>
           <div className="panel">
-            <h4>{t("The 10 Industry Buttons (Drag or type # to reorder)", "ترتيب أزرار الـ 10 مجالات (اسحب أو اكتب الرقم)")}</h4>
-            {industries.map((k, i) => (
-              <div
-                key={k}
-                className="order-row draggable-row"
-                draggable
-                onDragStart={() => setDragIdx(i)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={() => {
-                  if (dragIdx != null && dragIdx !== i) {
-                    setIndDraft(moveToIndex(industries, dragIdx, i));
-                    setMsg("");
-                  }
-                  setDragIdx(null);
-                }}
-              >
-                <span className="drag-grip" aria-hidden="true">⋮⋮</span>
-                <PosInput index={i} total={industries.length} onJump={(to) => setIndDraft(moveToIndex(industries, i, to))} />
-                <span className="order-title">
-                  {sectorName(k)} <span className="muted">· {sectorList(videos, k, sectorsMap[k]).length}</span>
-                </span>
-                <span className="order-tools">
-                  <button type="button" className="btn" onClick={() => setIndDraft(moveIn(industries, i, -1))} disabled={i === 0}>↑</button>
-                  <button type="button" className="btn" onClick={() => setIndDraft(moveIn(industries, i, 1))} disabled={i === industries.length - 1}>↓</button>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => { setSectorKey(k); setSectorDraft(null); setPickerOpen(false); setMsg(""); }}
-                  >
-                    {t("Manage", "إدارة")}
-                  </button>
-                </span>
-              </div>
-            ))}
-            <div className="order-actions">
-              <button type="button" className="btn primary" onClick={saveIndustriesOrder} disabled={busy || !indDirty}>
-                {busy ? t("Saving...", "جارٍ الحفظ...") : t("Save button order", "حفظ ترتيب الأزرار")}
-              </button>
-              <button type="button" className="btn" onClick={() => setIndDraft(null)} disabled={!indDirty}>
-                {t("Discard", "تراجع")}
-              </button>
+            <div className="view-head">
+              <h4>
+                {t(`Videos inside "${sectorName(sectorKey)}"`, `فيديوهات مجال «${sectorName(sectorKey)}»`)} ({sectorItems.length})
+              </h4>
+              <span className="muted">
+                {t("Tap Move -> Place here, type #, or drag", "اضغط «نقل» ثم «ضع هنا» أو اكتب الرقم أو اسحب")}
+              </span>
             </div>
-          </div>
-
-          <div className="panel">
-            <h4>
-              {t(`Videos inside "${sectorName(sectorKey)}"`, `فيديوهات مجال «${sectorName(sectorKey)}»`)} ({sectorItems.length})
-            </h4>
-            <p className="muted" style={{ marginBottom: 10 }}>
-              {t(
-                "Drag rows, type a position number (#), or click Top — then Save.",
-                "اسحب أي فيديو بالماوس أو اكتب رقم ترتيبه مباشرة أو اضغط Top ثم احفظ."
-              )}
-            </p>
             <div className="cat-tabs">
               {industries.map((k) => (
                 <button
@@ -870,7 +1225,7 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
                   className={k === sectorKey ? "tab active" : "tab"}
                   onClick={() => { setSectorKey(k); setSectorDraft(null); setPickerOpen(false); setMsg(""); }}
                 >
-                  {sectorName(k)}
+                  {sectorName(k)} ({sectorList(videos, k, sectorsMap[k]).length})
                 </button>
               ))}
             </div>
@@ -905,7 +1260,7 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
                 <div className="admin-picker-list">
                   {addCandidates.slice(0, 30).map((v) => (
                     <div key={v.id} className="order-row">
-                      {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt="" />}
+                      {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt="" loading="lazy" />}
                       <span className="order-title">
                         {v.title || ytId(v.url) || v.id} <span className="muted">· {v.category}</span>
                       </span>
@@ -919,37 +1274,16 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
               </div>
             )}
 
-            {sectorItems.map((v, i) => (
-              <div
-                key={v.id}
-                className="order-row draggable-row"
-                draggable
-                onDragStart={() => setDragIdx(i)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={() => {
-                  if (dragIdx != null && dragIdx !== i) {
-                    setSectorDraft(moveToIndex(sectorItems, dragIdx, i));
-                    setMsg("");
-                  }
-                  setDragIdx(null);
-                }}
-              >
-                <span className="drag-grip" aria-hidden="true">⋮⋮</span>
-                {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt="" />}
-                <PosInput index={i} total={sectorItems.length} onJump={(to) => setSectorDraft(moveToIndex(sectorItems, i, to))} />
-                <span className="order-title">{v.title || ytId(v.url) || v.id}</span>
-                <span className="order-tools">
-                  <button type="button" className="btn" onClick={() => setSectorDraft(moveTop(sectorItems, i))} disabled={i === 0}>Top</button>
-                  <button type="button" className="btn" onClick={() => setSectorDraft(moveIn(sectorItems, i, -1))} disabled={i === 0}>↑</button>
-                  <button type="button" className="btn" onClick={() => setSectorDraft(moveIn(sectorItems, i, 1))} disabled={i === sectorItems.length - 1}>↓</button>
-                  {!String(v.id).startsWith("sector-") && (
-                    <button type="button" className="btn danger" disabled={busy} onClick={() => removeVideoFromSector(v)} title={t("Remove from this industry", "إزالة من المجال فقط")}>
-                      ✕
-                    </button>
-                  )}
-                </span>
-              </div>
-            ))}
+            <SmartOrderList
+              key={"sec-" + sectorKey}
+              items={sectorItems}
+              onChange={(next) => { setSectorDraft(next); setMsg(""); }}
+              ar={ar}
+              busy={busy}
+              onRemove={removeVideoFromSector}
+              onQuickTransferCat={quickTransferCategory}
+              onToggleSector={toggleVideoSector}
+            />
 
             <div className="order-actions">
               <button type="button" className="btn primary" onClick={saveSectorOrder} disabled={busy || !sectorDirty}>
@@ -960,12 +1294,68 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
               </button>
             </div>
           </div>
+
+          {/* Collapsible Industry Buttons Order */}
+          <details className="panel">
+            <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: 15 }}>
+              🗂 {t("Reorder the 10 Industry Buttons (Home grid)", "ترتيب أزرار الـ 10 مجالات نفسها في الصفحة الرئيسية")}
+            </summary>
+            <div style={{ marginTop: 12 }}>
+              {industries.map((k, i) => (
+                <div
+                  key={k}
+                  className="order-row draggable-row"
+                  draggable
+                  onDragStart={() => setDragIdx(i)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (dragIdx != null && dragIdx !== i) {
+                      setIndDraft(moveToIndex(industries, dragIdx, i));
+                      setMsg("");
+                    }
+                    setDragIdx(null);
+                  }}
+                >
+                  <span className="drag-grip" aria-hidden="true">⋮⋮</span>
+                  <PosInput index={i} total={industries.length} onJump={(to) => setIndDraft(moveToIndex(industries, i, to))} />
+                  <span className="order-title">
+                    {sectorName(k)} <span className="muted">· {sectorList(videos, k, sectorsMap[k]).length}</span>
+                  </span>
+                  <span className="order-tools">
+                    <button type="button" className="btn" onClick={() => setIndDraft(moveIn(industries, i, -1))} disabled={i === 0}>↑</button>
+                    <button type="button" className="btn" onClick={() => setIndDraft(moveIn(industries, i, 1))} disabled={i === industries.length - 1}>↓</button>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => { setSectorKey(k); setSectorDraft(null); setPickerOpen(false); setMsg(""); }}
+                    >
+                      {t("Open", "فتح")}
+                    </button>
+                  </span>
+                </div>
+              ))}
+              <div className="order-actions">
+                <button type="button" className="btn primary" onClick={saveIndustriesOrder} disabled={busy || !indDirty}>
+                  {busy ? t("Saving...", "جارٍ الحفظ...") : t("Save button order", "حفظ ترتيب الأزرار")}
+                </button>
+                <button type="button" className="btn" onClick={() => setIndDraft(null)} disabled={!indDirty}>
+                  {t("Discard", "تراجع")}
+                </button>
+              </div>
+            </div>
+          </details>
         </div>
       )}
 
       {/* SUBTAB 4: SECTIONS ORDER */}
       {subTab === "sections" && (
         <div className="panel">
+          <div className="view-head">
+            <h4>↕ {ar ? def.ar : def.en} ({secList.length})</h4>
+            <span className="muted">
+              {t("Tap Move -> Place here, type #, or drag", "اضغط «نقل» ثم «ضع هنا» أو اكتب الرقم أو اسحب")}
+            </span>
+          </div>
           <div className="cat-tabs">
             {ORDER_SECTIONS.map((s) => (
               <button
@@ -980,38 +1370,23 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
           </div>
           {pinned && (
             <div className="order-row">
-              {thumb(pinned.url) && <img src={thumb(pinned.url)} onError={thumbFallback} alt="" />}
+              {thumb(pinned.url) && <img src={thumb(pinned.url)} onError={thumbFallback} alt="" loading="lazy" />}
               <span className="order-num">1</span>
               <span className="order-title">{pinned.title || "Fixed first card"}</span>
               <span className="order-pinned">{t("Pinned hero card", "مثبت في البداية")}</span>
             </div>
           )}
-          {secList.map((v, i) => (
-            <div
-              key={v.id}
-              className="order-row draggable-row"
-              draggable
-              onDragStart={() => setDragIdx(i)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => {
-                if (dragIdx != null && dragIdx !== i) {
-                  setSecDraft(moveToIndex(secList, dragIdx, i));
-                }
-                setDragIdx(null);
-              }}
-            >
-              <span className="drag-grip" aria-hidden="true">⋮⋮</span>
-              {thumb(v.url) && <img src={thumb(v.url)} onError={thumbFallback} alt="" />}
-              <PosInput index={i} total={secList.length} onJump={(to) => setSecDraft(moveToIndex(secList, i, to))} />
-              <span className="order-title">{v.title || ytId(v.url) || v.id}</span>
-              <span className="order-tools">
-                <button type="button" className="btn" onClick={() => setSecDraft(moveTop(secList, i))} disabled={i === 0}>Top</button>
-                <button type="button" className="btn" onClick={() => setSecDraft(moveIn(secList, i, -1))} disabled={i === 0}>↑</button>
-                <button type="button" className="btn" onClick={() => setSecDraft(moveIn(secList, i, 1))} disabled={i === secList.length - 1}>↓</button>
-              </span>
-            </div>
-          ))}
-          {secList.length === 0 && <p className="muted">{t("No videos in this section.", "لا توجد فيديوهات في هذا القسم.")}</p>}
+
+          <SmartOrderList
+            key={"ord-" + def.key}
+            items={secList}
+            onChange={(next) => setSecDraft(next)}
+            ar={ar}
+            busy={busy}
+            onQuickTransferCat={quickTransferCategory}
+            onToggleSector={toggleVideoSector}
+          />
+
           <div className="order-actions">
             <button type="button" className="btn primary" onClick={saveSectionOrder} disabled={busy || !secDirty}>
               {busy ? t("Saving...", "جارٍ الحفظ...") : t("Save order", "حفظ الترتيب")}
@@ -1021,6 +1396,46 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
               className="btn"
               onClick={() => setDrafts((d) => { const n = { ...d }; delete n[def.key]; return n; })}
               disabled={!secDirty}
+            >
+              {t("Discard", "تراجع")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* FLOATING STICKY SAVE BAR (Never scroll to the bottom of 140 rows just to Save!) */}
+      {(secDirty || sectorDirty || indDirty) && (
+        <div className="sticky-save-bar" role="region" aria-live="polite">
+          <span>
+            ✨{" "}
+            {secDirty
+              ? t(`Unsaved order in ${def.en}`, `لديك تعديلات ترتيب غير محفوظة في «${def.ar}»`)
+              : sectorDirty
+                ? t(`Unsaved order in ${sectorName(sectorKey)}`, `لديك تعديلات ترتيب غير محفوظة في مجال «${sectorName(sectorKey)}»`)
+                : t("Unsaved industry button order", "لديك تعديلات غير محفوظة في ترتيب أزرار المجالات")}
+          </span>
+          <div className="sticky-save-actions">
+            <button
+              type="button"
+              className="btn primary"
+              disabled={busy}
+              onClick={() => {
+                if (secDirty) saveSectionOrder();
+                else if (sectorDirty) saveSectorOrder();
+                else if (indDirty) saveIndustriesOrder();
+              }}
+            >
+              {busy ? t("Saving...", "جارٍ الحفظ...") : `💾 ${t("Save Order Now", "حفظ الترتيب الآن")}`}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() => {
+                if (secDirty) setDrafts((d) => { const n = { ...d }; delete n[def.key]; return n; });
+                if (sectorDirty) setSectorDraft(null);
+                if (indDirty) setIndDraft(null);
+              }}
             >
               {t("Discard", "تراجع")}
             </button>

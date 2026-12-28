@@ -15,7 +15,7 @@ let memLogosAt = 0;
 let inflightLogos = null;
 
 async function loadFirestore() {
-  const { db, collection, getDocs } = await import("./firebase-client");
+  const { db, collection, getDocs } = await import("./firebase-lite");
   return { db, collection, getDocs };
 }
 

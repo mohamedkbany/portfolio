@@ -24,6 +24,8 @@ function parseDocs(docs) {
   return { orderDoc, siteConfig, all };
 }
 
+const PAGE_SIZE = 24;
+
 export default function IndustryPage({ ar = false }) {
   const { sector } = useParams();
   const key = (sector || "").toLowerCase();
@@ -38,6 +40,7 @@ export default function IndustryPage({ ar = false }) {
   const [videos, setVideos] = useState(() => initialParsed?.all || []);
   const [savedOrder, setSavedOrder] = useState(() => initialParsed?.orderDoc || {});
   const [loading, setLoading] = useState(() => !initialParsed);
+  const [shown, setShown] = useState(PAGE_SIZE);
   const [playing, setPlaying] = useState(null);
 
   const t = (en, arabic) => (ar ? arabic : en);
@@ -51,6 +54,7 @@ export default function IndustryPage({ ar = false }) {
 
   useEffect(() => {
     setPlaying(null);
+    setShown(PAGE_SIZE);
   }, [key]);
 
   useEffect(() => {
@@ -177,7 +181,7 @@ export default function IndustryPage({ ar = false }) {
             </div>
           ))}
         {!loading &&
-          items.map((v) => (
+          items.slice(0, shown).map((v) => (
             <button type="button" key={v.id} className="card" onClick={() => open(v)}>
               <span className="card-media-wrap">
                 <VideoThumb url={v.url} alt={v.title || copy.name} />
@@ -193,6 +197,14 @@ export default function IndustryPage({ ar = false }) {
           </div>
         )}
       </div>
+
+      {!loading && items.length > shown && (
+        <div className="load-more-wrap">
+          <button type="button" className="btn" onClick={() => setShown((n) => n + PAGE_SIZE)}>
+            {t("Load more work", "عرض المزيد من الأعمال")}
+          </button>
+        </div>
+      )}
 
       <div className="industry-details-wrap">
         <section className="industry-highlights" aria-label={t("What you get", "ما تحصل عليه")}>

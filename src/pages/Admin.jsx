@@ -577,7 +577,10 @@ export default function Admin() {
 
   useEffect(() => { consumeGoogleRedirect(setMsg); }, []);
   useEffect(() => onAuthStateChanged(auth, (u) => {
-    if (u && u.email === ADMIN_EMAIL) setTrackingOptOut(true);
+    if (u && u.email === ADMIN_EMAIL) {
+      setTrackingOptOut(true);
+      try { localStorage.setItem("mk_owner_known", "1"); } catch {}
+    }
     setUser(u); setChecking(false);
   }), []);
 

@@ -4,7 +4,7 @@ import { ADMIN_EMAIL } from "./firebase-meta";
 import Home from "./pages/Home";
 import pageMetadata from "./page-metadata.json";
 import { consumeOwnerRedirect, startOwnerAutoSignIn } from "./ownerTools";
-import { startHeartbeat, startSessionClock, startScrollTracking, setTrackingOptOut, trackWhatsappClick, trackRouteChange } from "./analytics";
+import { startHeartbeat, startSessionClock, startScrollTracking, setTrackingOptOut, trackWhatsappClick, trackRouteChange, setOwnerAuthRef } from "./analytics";
 
 const Works = lazy(() => import("./pages/Works"));
 const IndustryPage = lazy(() => import("./pages/IndustryPage"));
@@ -244,6 +244,18 @@ function ScrollManager() {
   return null;
 }
 
+function isKnownOwnerDevice() {
+  try {
+    return (
+      localStorage.getItem("mk_owner_known") === "1" ||
+      localStorage.getItem("mk_owner_tools") === "1" ||
+      localStorage.getItem("mk_optout") === "1"
+    );
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
   const needsAuthGate = isAdminHost || fromAdmin() || window.location.pathname === "/owner-access" || window.location.hash.includes("id_token=");
   const [authReady, setAuthReady] = useState(!needsAuthGate);
@@ -251,13 +263,34 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    const startTracking = (owner = false) => {
+      if (window.location.hash.includes("id_token=")) { setTrackingOptOut(true); return; }
+      const q = new URLSearchParams(window.location.search);
+      if (q.get("notrack") === "1") setTrackingOptOut(true);
+      if (q.get("track") === "1" && !owner) setTrackingOptOut(false);
+      startHeartbeat();
+      startSessionClock();
+      startScrollTracking();
+    };
+
+    // Fast path for 99.9% of external portfolio visitors:
+    // Never download Firebase Auth (~100 KB) or full Firestore (~420 KB) on public visits!
+    if (!needsAuthGate && !isKnownOwnerDevice()) {
+      startTracking(false);
+      return () => { active = false; };
+    }
+
     import("./firebase")
-      .then(({ auth }) => auth.authStateReady().then(() => auth))
+      .then(({ auth }) => {
+        setOwnerAuthRef(auth);
+        return auth.authStateReady().then(() => auth);
+      })
       .then((auth) => {
         if (!active) return;
         const u = auth.currentUser;
         const owner = Boolean(u?.emailVerified && u.email?.toLowerCase() === ADMIN_EMAIL);
         if (owner) {
+          try { localStorage.setItem("mk_owner_known", "1"); } catch {}
           setTrackingOptOut(true);
           setIsOwner(true);
         }
@@ -267,18 +300,13 @@ export default function App() {
           return;
         }
         setAuthReady(true);
-
-        // Start analytics only after auth is restored so owner visits are never counted.
-        if (window.location.hash.includes("id_token=")) { setTrackingOptOut(true); return; }
-        const q = new URLSearchParams(window.location.search);
-        if (q.get("notrack") === "1") setTrackingOptOut(true);
-        if (q.get("track") === "1" && !owner) setTrackingOptOut(false);
-        startHeartbeat();
-        startSessionClock();
-        startScrollTracking();
+        startTracking(owner);
       })
       .catch(() => {
-        if (active) setAuthReady(true);
+        if (active) {
+          setAuthReady(true);
+          startTracking(false);
+        }
       });
     return () => { active = false; };
   }, []);
