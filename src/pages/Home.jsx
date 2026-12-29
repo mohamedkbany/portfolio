@@ -127,9 +127,18 @@ function processVideoDocs(docs) {
   const raw = docs.filter((v) => !v.id.startsWith("_"));
   const all = raw.filter((v) => !v.deleted).map(normalizeVideoDoc);
   const isHome = (v) => v.home === true || v.category === "home";
-  const home = all.filter(isHome).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  const ad23 = all.find((v) => v.id === "OHkdV3yEbsNBHUsfCDXW");
-  if (ad23) home.splice(4, 0, { ...ad23, id: "home-ad23-selfhost", category: "home" });
+  // homeOrder is its own field so the home strip can be curated without moving a
+  // video inside its own section. Videos without it keep their section order and
+  // line up after the curated ones.
+  const homeOrderOf = (v) => (typeof v.homeOrder === "number" ? v.homeOrder : null);
+  const home = all.filter(isHome).sort((a, b) => {
+    const ha = homeOrderOf(a);
+    const hb = homeOrderOf(b);
+    if (ha != null && hb != null) return ha - hb;
+    if (ha != null) return -1;
+    if (hb != null) return 1;
+    return (a.order ?? 0) - (b.order ?? 0);
+  });
   const pinned = home.filter((v) => ytId(v.url) === "po4fm-j5pt8").slice(0, 1);
   const rest = home.filter((v) => !pinned.includes(v));
   // Keep top 6 vertical home cards in deliberate curated order; only shuffle the tail.
@@ -373,6 +382,7 @@ export default function Home({ ar: arPage = false }) {
   const [siteConfig, setSiteConfig] = useState(() => initialProcessed?.siteConfig || {});
   const [homeVids, setHomeVids] = useState(() => initialProcessed?.homeVids || []);
   const [homeBase, setHomeBase] = useState(() => initialProcessed?.home || []);
+  const [shownSelection, setShownSelection] = useState(6);
   const [allRaw, setAllRaw] = useState(() => initialProcessed?.raw || []);
   const [library, setLibrary] = useState(() => initialProcessed?.all || []);
   const [logos, setLogos] = useState(() => getCachedLogos() || []);
@@ -553,23 +563,25 @@ export default function Home({ ar: arPage = false }) {
   }
 
   const stripList = ownerMode ? homeBase : homeVids;
-  const wideCard = stripList.find((v) => ytId(v.url) === "po4fm-j5pt8");
-  const allVerticalCards = stripList.filter((v) => v !== wideCard);
-  const stripCards = ownerMode
-    ? allVerticalCards
-    : allVerticalCards.length >= 6
-      ? allVerticalCards.slice(0, Math.floor(allVerticalCards.length / 6) * 6)
-      : allVerticalCards;
+  // The selection grid keeps the curated order exactly: Jad vs Azad first, then
+  // every home video by its home order. No shuffle, so the order set in the admin
+  // is the order visitors see.
+  const selectionCards = useMemo(() => {
+    const list = homeBase.filter((v) => v.id !== "home-ad23-selfhost");
+    const first = list.find((v) => ytId(v.url) === "po4fm-j5pt8");
+    return first ? [first, ...list.filter((v) => v !== first)] : list;
+  }, [homeBase]);
+  const visibleCards = selectionCards.slice(0, shownSelection);
 
   const homePlaylist = useMemo(() => {
-    const base = [wideCard, ...stripCards].filter(Boolean);
+    const base = selectionCards;
     return base.map((v) => {
       const target = library.find(
         (x) => x.category !== "home" && (x.url === v.url || (ytId(x.url) && ytId(x.url) === ytId(v.url)))
       );
       return target || v;
     });
-  }, [wideCard, stripCards, library]);
+  }, [selectionCards, library]);
 
   const ownerList = stripList.filter((x) => x.id !== "home-ad23-selfhost");
   const controlsFor = (v) =>
@@ -701,22 +713,8 @@ export default function Home({ ar: arPage = false }) {
               <OwnerBar category="home" allVideos={allRaw} onChanged={() => loadHome(true)} defaultType="short" />
             </Suspense>
           )}
-          {wideCard && (
-            <div className="vid-wide">
-              <button
-                type="button"
-                className="vid-thumb vid-thumb-wide"
-                onClick={() => openHome(wideCard)}
-                aria-label={wideCard.title || "Play video"}
-              >
-                <VideoThumb url={wideCard.url} alt={wideCard.title || "video"} />
-                <span className="play" aria-hidden="true">▶</span>
-              </button>
-              {controlsFor(wideCard)}
-            </div>
-          )}
-          <div className="vid-strip">
-            {stripCards.map((v) => (
+          <div className="vid-strip vid-selection-grid">
+            {visibleCards.map((v) => (
               <div key={v.id} style={{ position: "relative" }}>
                 <button
                   type="button"
@@ -731,6 +729,15 @@ export default function Home({ ar: arPage = false }) {
               </div>
             ))}
           </div>
+          {shownSelection < selectionCards.length && (
+            <button
+              type="button"
+              className="btn primary more-btn"
+              onClick={() => setShownSelection((n) => n + 3)}
+            >
+              {t("View more", "المزيد")}
+            </button>
+          )}
           <Link className="btn primary" to={`${prefix}/works`}>
             {t("CLICK TO VIEW ALL WORKS", "شاهد كل الأعمال")}
           </Link>
