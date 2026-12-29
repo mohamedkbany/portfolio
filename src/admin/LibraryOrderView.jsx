@@ -573,6 +573,22 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
     setBusy(false);
   }
 
+  // Home order is a separate field: curating the home strip never moves a video
+  // inside its own section.
+  async function setHomeOrder(v, value) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await updateDoc(doc(db, "videos", v.id), { homeOrder: value });
+      invalidateVideosCache();
+      setMsg(t("Home order saved ✓", "تم حفظ ترتيب الرئيسية ✓"));
+      reload();
+    } catch (e) {
+      setMsg("Error: " + (e.message || "failed"));
+    }
+    setBusy(false);
+  }
+
   async function toggleHomeFlag(v) {
     if (busy) return;
     setBusy(true);
@@ -1055,6 +1071,20 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
                     <button type="button" className="btn" disabled={busy} onClick={() => pinLibVideoTop(v)}>
                       Top
                     </button>
+                    <input
+                      className="inline-select home-order-input"
+                      type="number"
+                      defaultValue={typeof v.homeOrder === "number" ? v.homeOrder : ""}
+                      disabled={busy}
+                      placeholder="#"
+                      title={t("Home order (empty = after the curated ones)", "ترتيب الرئيسية (فاضي = بعد المختارات)")}
+                      onBlur={(e) => {
+                        const raw = e.target.value;
+                        const next = raw === "" ? null : Number(raw);
+                        const cur = typeof v.homeOrder === "number" ? v.homeOrder : null;
+                        if (next !== cur) setHomeOrder(v, next);
+                      }}
+                    />
                     <button
                       type="button"
                       className={v.home === true ? "btn primary" : "btn"}
