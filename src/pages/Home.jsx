@@ -382,7 +382,7 @@ export default function Home({ ar: arPage = false }) {
   const [siteConfig, setSiteConfig] = useState(() => initialProcessed?.siteConfig || {});
   const [homeVids, setHomeVids] = useState(() => initialProcessed?.homeVids || []);
   const [homeBase, setHomeBase] = useState(() => initialProcessed?.home || []);
-  const [shownSelection, setShownSelection] = useState(6);
+  const [shownSelection, setShownSelection] = useState(9);
   const [narrowSelection, setNarrowSelection] = useState(false);
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
