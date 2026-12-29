@@ -686,6 +686,57 @@ export default function Home({ ar: arPage = false }) {
             </div>
           </div>
 
+        </section>
+
+        <section className="selection" id="work">
+          <h2>{t("Selection of My Work", "مختارات من أعمالي")}</h2>
+          <p className="hint">
+            {t(
+              "A glimpse into my creative work. Click any video to watch and swipe through.",
+              "لمحة من أعمالي. اضغط على أي فيديو للمشاهدة والتقليب السلس بين الأعمال."
+            )}
+          </p>
+          {ownerMode && (
+            <Suspense fallback={null}>
+              <OwnerBar category="home" allVideos={allRaw} onChanged={() => loadHome(true)} defaultType="short" />
+            </Suspense>
+          )}
+          {wideCard && (
+            <div className="vid-wide">
+              <button
+                type="button"
+                className="vid-thumb vid-thumb-wide"
+                onClick={() => openHome(wideCard)}
+                aria-label={wideCard.title || "Play video"}
+              >
+                <VideoThumb url={wideCard.url} alt={wideCard.title || "video"} />
+                <span className="play" aria-hidden="true">▶</span>
+              </button>
+              {controlsFor(wideCard)}
+            </div>
+          )}
+          <div className="vid-strip">
+            {stripCards.map((v) => (
+              <div key={v.id} style={{ position: "relative" }}>
+                <button
+                  type="button"
+                  className="vid-thumb"
+                  onClick={() => openHome(v)}
+                  aria-label={v.title || "Play video"}
+                >
+                  <VideoThumb url={v.url} alt={v.title || "video"} />
+                  <span className="play" aria-hidden="true">▶</span>
+                </button>
+                {controlsFor(v)}
+              </div>
+            ))}
+          </div>
+          <Link className="btn primary" to={`${prefix}/works`}>
+            {t("CLICK TO VIEW ALL WORKS", "شاهد كل الأعمال")}
+          </Link>
+        </section>
+
+        <div className="industry-row">
           <div className="industry-panel">
             <small>{t("BROWSE BY INDUSTRY", "تصفح حسب مجال نشاطك")}</small>
             <h2>{t("What do you sell?", "ما مجال نشاطك؟")}</h2>
@@ -697,7 +748,7 @@ export default function Home({ ar: arPage = false }) {
               ))}
             </div>
           </div>
-        </section>
+        </div>
 
         <div className="home-divider" id="existing">{t("Explore my work", "استكشف أعمالي")}</div>
 
@@ -745,53 +796,6 @@ export default function Home({ ar: arPage = false }) {
           </div>
         </section>
 
-        <section className="selection" id="work">
-          <h2>{t("A Selection of My Work", "مختارات من أعمالي")}</h2>
-          <p className="hint">
-            {t(
-              "A glimpse into my creative work. Click any video to watch and swipe through.",
-              "لمحة من أعمالي. اضغط على أي فيديو للمشاهدة والتقليب السلس بين الأعمال."
-            )}
-          </p>
-          {ownerMode && (
-            <Suspense fallback={null}>
-              <OwnerBar category="home" allVideos={allRaw} onChanged={() => loadHome(true)} defaultType="short" />
-            </Suspense>
-          )}
-          {wideCard && (
-            <div className="vid-wide">
-              <button
-                type="button"
-                className="vid-thumb vid-thumb-wide"
-                onClick={() => openHome(wideCard)}
-                aria-label={wideCard.title || "Play video"}
-              >
-                <VideoThumb url={wideCard.url} alt={wideCard.title || "video"} />
-                <span className="play" aria-hidden="true">▶</span>
-              </button>
-              {controlsFor(wideCard)}
-            </div>
-          )}
-          <div className="vid-strip">
-            {stripCards.map((v) => (
-              <div key={v.id} style={{ position: "relative" }}>
-                <button
-                  type="button"
-                  className="vid-thumb"
-                  onClick={() => openHome(v)}
-                  aria-label={v.title || "Play video"}
-                >
-                  <VideoThumb url={v.url} alt={v.title || "video"} />
-                  <span className="play" aria-hidden="true">▶</span>
-                </button>
-                {controlsFor(v)}
-              </div>
-            ))}
-          </div>
-          <Link className="btn primary" to={`${prefix}/works`}>
-            {t("CLICK TO VIEW ALL WORKS", "شاهد كل الأعمال")}
-          </Link>
-        </section>
 
         <ProcessPackages ar={ar} />
 
