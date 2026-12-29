@@ -126,7 +126,8 @@ function processVideoDocs(docs) {
   const siteConfig = docs.find((d) => d.id === SITE_CONFIG_DOC_ID) || {};
   const raw = docs.filter((v) => !v.id.startsWith("_"));
   const all = raw.filter((v) => !v.deleted).map(normalizeVideoDoc);
-  const home = all.filter((v) => v.category === "home").sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const isHome = (v) => v.home === true || v.category === "home";
+  const home = all.filter(isHome).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const ad23 = all.find((v) => v.id === "OHkdV3yEbsNBHUsfCDXW");
   if (ad23) home.splice(4, 0, { ...ad23, id: "home-ad23-selfhost", category: "home" });
   const pinned = home.filter((v) => ytId(v.url) === "po4fm-j5pt8").slice(0, 1);
