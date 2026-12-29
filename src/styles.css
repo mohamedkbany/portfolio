@@ -2414,15 +2414,11 @@ body.modal-open .wa-float { display: none; }
 .home-intro { grid-template-columns: 1fr; gap: 0; }
 .home-intro .intro-copy { max-width: 780px; width: 100%; margin: 0 auto; }
 .industry-row { max-width: 1120px; margin: 4px auto 0; padding: 0 20px; }
+.home-general .vid-selection-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.home-general .vid-selection-grid > div { width: auto; }
+.more-btn { margin: 4px auto 18px; display: block; }
 @media (max-width: 650px) {
-  .home-general .vid-strip {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 8px;
-  }
-  .home-general .vid-strip > div { flex: 0 0 46%; scroll-snap-align: start; }
+  .home-general .vid-selection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .industry-row { padding: 0 14px; }
 }
+.home-order-input { width: 56px; text-align: center; }
