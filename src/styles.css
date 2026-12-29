@@ -2408,15 +2408,21 @@ body.modal-open .wa-float { display: none; }
 
 
 
-
-/* Silent YouTube hover / in-view preview inside a card */
-.vthumb-hover-frame {
-  border: 0;
-  object-fit: cover;
-  pointer-events: none;
-  background: #0d0116;
-}
-@media (hover: none) {
-  /* touch devices preview the card in the middle of the screen; no hover state */
-  .vthumb-hover-frame { pointer-events: none; }
+/* Selection of My Work sits above the industry question: the hero copy keeps its
+   own centred column, the work strip follows full width, and "What do you sell?"
+   moves underneath it. */
+.home-intro { grid-template-columns: 1fr; gap: 0; }
+.home-intro .intro-copy { max-width: 780px; width: 100%; margin: 0 auto; }
+.industry-row { max-width: 1120px; margin: 4px auto 0; padding: 0 20px; }
+@media (max-width: 650px) {
+  .home-general .vid-strip {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 8px;
+  }
+  .home-general .vid-strip > div { flex: 0 0 46%; scroll-snap-align: start; }
+  .industry-row { padding: 0 14px; }
 }
