@@ -571,7 +571,10 @@ export default function Home({ ar: arPage = false }) {
     const first = list.find((v) => ytId(v.url) === "po4fm-j5pt8");
     return first ? [first, ...list.filter((v) => v !== first)] : list;
   }, [homeBase]);
-  const visibleCards = selectionCards.slice(0, shownSelection);
+  // Jad vs Azad keeps the wide card on top; the grid below starts from the next one.
+  const wideCard = selectionCards.find((v) => ytId(v.url) === "po4fm-j5pt8");
+  const gridCards = selectionCards.filter((v) => v !== wideCard);
+  const visibleCards = gridCards.slice(0, shownSelection);
 
   const homePlaylist = useMemo(() => {
     const base = selectionCards;
@@ -713,6 +716,20 @@ export default function Home({ ar: arPage = false }) {
               <OwnerBar category="home" allVideos={allRaw} onChanged={() => loadHome(true)} defaultType="short" />
             </Suspense>
           )}
+          {wideCard && (
+            <div className="vid-wide">
+              <button
+                type="button"
+                className="vid-thumb vid-thumb-wide"
+                onClick={() => openHome(wideCard)}
+                aria-label={wideCard.title || "Play video"}
+              >
+                <VideoThumb url={wideCard.url} alt={wideCard.title || "video"} />
+                <span className="play" aria-hidden="true">▶</span>
+              </button>
+              {controlsFor(wideCard)}
+            </div>
+          )}
           <div className="vid-strip vid-selection-grid">
             {visibleCards.map((v) => (
               <div key={v.id} style={{ position: "relative" }}>
@@ -729,7 +746,7 @@ export default function Home({ ar: arPage = false }) {
               </div>
             ))}
           </div>
-          {shownSelection < selectionCards.length && (
+          {shownSelection < gridCards.length && (
             <button
               type="button"
               className="btn primary more-btn"
