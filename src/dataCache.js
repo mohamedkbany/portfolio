@@ -2,13 +2,18 @@
 // Zero top-level Firebase imports: cached reads resolve in 0ms and Firebase is loaded
 // dynamically in the background only when a fresh network fetch is needed.
 
-const TTL_MS = 10 * 60 * 1000; // 10 minutes fresh window
+// The public site must not re-read the whole collection on every visit: Firestore's
+// free daily read quota is what took the site down once. A browser keeps its copy for
+// half a day and refreshes it quietly in the background after that.
+const TTL_MS = 12 * 60 * 60 * 1000;
+const SNAPSHOT_URL = "/data/videos.json";
 const LS_VIDEOS = "mk_cache_videos_v2";
 const LS_LOGOS = "mk_cache_logos_v1";
 
 let memVideos = null;
 let memVideosAt = 0;
 let inflightVideos = null;
+let snapshotPromise = null;
 
 let memLogos = null;
 let memLogosAt = 0;
@@ -29,6 +34,19 @@ function readStorage(key) {
   } catch {
     return null;
   }
+}
+
+// A build-time copy of the collection, served as a static file. It is the last
+// resort when Firestore refuses to answer (quota exhausted, offline, outage), so the
+// portfolio still renders for a visitor with an empty cache.
+function loadSnapshot() {
+  if (!snapshotPromise) {
+    snapshotPromise = fetch(SNAPSHOT_URL, { cache: "force-cache" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => (j && Array.isArray(j.videos) ? j.videos : null))
+      .catch(() => null);
+  }
+  return snapshotPromise;
 }
 
 function writeStorage(key, data) {
@@ -68,15 +86,7 @@ export function invalidateVideosCache() {
   try { localStorage.removeItem(LS_VIDEOS); } catch {}
 }
 
-export function fetchVideosDocs({ force = false } = {}) {
-  if (!force) {
-    getCachedVideos();
-    if (memVideos && Date.now() - memVideosAt < TTL_MS) {
-      return Promise.resolve(memVideos);
-    }
-    if (inflightVideos) return inflightVideos;
-  }
-
+function fetchVideosFromFirestore() {
   const req = loadFirestore()
     .then(({ db, collection, getDocs }) => getDocs(collection(db, "videos")))
     .then((snap) => {
@@ -89,9 +99,34 @@ export function fetchVideosDocs({ force = false } = {}) {
     .finally(() => {
       if (inflightVideos === req) inflightVideos = null;
     });
-
   inflightVideos = req;
   return req;
+}
+
+// Quiet refresh: never blocks a render and never throws away the copy we already have.
+function refreshVideosInBackground() {
+  if (inflightVideos) return;
+  fetchVideosFromFirestore().catch(() => {});
+}
+
+export async function fetchVideosDocs({ force = false } = {}) {
+  const cached = force ? null : getCachedVideos();
+  if (cached) {
+    if (Date.now() - memVideosAt > TTL_MS) refreshVideosInBackground();
+    return cached;
+  }
+  if (!force && inflightVideos) return inflightVideos;
+  try {
+    return await fetchVideosFromFirestore();
+  } catch (err) {
+    const fallback = getCachedVideos() || (await loadSnapshot());
+    if (fallback) {
+      memVideos = fallback;
+      memVideosAt = memVideosAt || 0;
+      return fallback;
+    }
+    throw err;
+  }
 }
 
 export function fetchLogosDocs({ force = false } = {}) {
