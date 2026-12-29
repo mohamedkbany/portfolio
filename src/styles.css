@@ -2408,3 +2408,15 @@ body.modal-open .wa-float { display: none; }
 
 
 
+
+/* Silent YouTube hover / in-view preview inside a card */
+.vthumb-hover-frame {
+  border: 0;
+  object-fit: cover;
+  pointer-events: none;
+  background: #0d0116;
+}
+@media (hover: none) {
+  /* touch devices preview the card in the middle of the screen; no hover state */
+  .vthumb-hover-frame { pointer-events: none; }
+}
