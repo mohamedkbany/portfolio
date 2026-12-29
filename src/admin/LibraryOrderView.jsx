@@ -21,7 +21,7 @@ const orderNum = (v) => (typeof v.order === "number" ? v.order : Number(v.order)
 
 function sectionList(videos, s) {
   return videos
-    .filter((v) => !v.id.startsWith("_") && !v.deleted && v.category === s.cat && (!s.type || (v.type || "short") === s.type))
+    .filter((v) => !v.id.startsWith("_") && !v.deleted && (s.cat === "home" ? (v.home === true || v.category === "home") : v.category === s.cat) && (!s.type || (v.type || "short") === s.type))
     .sort((a, b) => orderNum(a) - orderNum(b));
 }
 
@@ -573,6 +573,20 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
     setBusy(false);
   }
 
+  async function toggleHomeFlag(v) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await updateDoc(doc(db, "videos", v.id), { home: !v.home });
+      invalidateVideosCache();
+      setMsg(v.home ? t("Removed from home strip ✓", "تم الشيل من الرئيسية ✓") : t("Added to home strip ✓", "تمت الإضافة للرئيسية ✓"));
+      reload();
+    } catch (e) {
+      setMsg("Error: " + (e.message || "failed"));
+    }
+    setBusy(false);
+  }
+
   async function saveVideoInline(v) {
     setBusy(true);
     try {
@@ -1040,6 +1054,15 @@ export default function LibraryOrderView({ videos, reload, setMsg, msg, ar }) {
                     </button>
                     <button type="button" className="btn" disabled={busy} onClick={() => pinLibVideoTop(v)}>
                       Top
+                    </button>
+                    <button
+                      type="button"
+                      className={v.home === true ? "btn primary" : "btn"}
+                      disabled={busy}
+                      onClick={() => toggleHomeFlag(v)}
+                      title={t("Show on home strip", "إظهار في الرئيسية")}
+                    >
+                      {v.home === true ? "★ Home" : "☆ Home"}
                     </button>
                     <button type="button" className="btn primary" disabled={busy} onClick={() => saveVideoInline(v)}>
                       {t("Save", "حفظ")}
