@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { db, auth, googleProvider, ADMIN_EMAIL, CV_DOC } from "../firebase";
 import { signInWithPopup, signInWithCredential, GoogleAuthProvider, signOut, onAuthStateChanged } from "firebase/auth";
 import {
-  collection, getDocs, addDoc, updateDoc, deleteDoc, doc, setDoc, serverTimestamp, query, orderBy, limit,
+  collection, getDocs, addDoc, updateDoc, deleteDoc, doc, setDoc, serverTimestamp, query, orderBy, limit, where,
 } from "firebase/firestore";
 import { thumb, ytId, thumbFallback } from "../youtube";
 import { setTrackingOptOut, setOwnVisitsEnabled, resolveGeo } from "../analytics";
@@ -279,11 +279,22 @@ function LogosManager({ logos, reload, setMsg, msg, ar }) {
 }
 
 // Optimized bounded queries (single-field index, cuts Firestore reads by >90%).
-function fetchRecentAnalytics() {
-  return getDocs(query(collection(db, "analytics"), orderBy("createdAt", "desc"), limit(800)));
+// When sinceMs is given we only read what arrived after it, so the 25s poll costs a
+// handful of reads instead of 800 + 120 every time (that poll alone used to burn the
+// whole free daily quota in about 20 minutes while the dashboard sat open).
+function fetchRecentAnalytics(sinceMs) {
+  const base = collection(db, "analytics");
+  const q = sinceMs
+    ? query(base, where("createdAt", ">", new Date(sinceMs)), orderBy("createdAt", "desc"), limit(80))
+    : query(base, orderBy("createdAt", "desc"), limit(800));
+  return getDocs(q);
 }
-function fetchRecentNotifications() {
-  return getDocs(query(collection(db, "notifications"), orderBy("createdAt", "desc"), limit(120)));
+function fetchRecentNotifications(sinceMs) {
+  const base = collection(db, "notifications");
+  const q = sinceMs
+    ? query(base, where("createdAt", ">", new Date(sinceMs)), orderBy("createdAt", "desc"), limit(40))
+    : query(base, orderBy("createdAt", "desc"), limit(120));
+  return getDocs(q);
 }
 
 function Dashboard() {
@@ -360,6 +371,24 @@ function Dashboard() {
 
   useEffect(() => { reload(); }, []);
 
+  // Keep one Firestore document holding the whole library, so the public site can read
+  // it in a single read instead of pulling 217 docs per visitor. Written here because
+  // every admin edit ends in reload(), and debounced so a burst of edits writes once.
+  const snapTimer = useRef(null);
+  const snapRef = useRef("");
+  useEffect(() => {
+    const lib = videos.filter((v) => v.id !== "_snapshot");
+    if (!lib.length) return;
+    const payload = JSON.stringify(lib);
+    if (payload === snapRef.current) return;
+    if (snapTimer.current) clearTimeout(snapTimer.current);
+    snapTimer.current = setTimeout(() => {
+      snapRef.current = payload;
+      setDoc(doc(db, "videos", "_snapshot"), { payload, at: Date.now(), count: lib.length }).catch(() => {});
+    }, 2500);
+    return () => { if (snapTimer.current) clearTimeout(snapTimer.current); };
+  }, [videos]);
+
   // Automatically record the owner's current network IP whenever he opens Admin on PC or phone,
   // so his visits (even in Incognito or WhatsApp browser) and any agent running on his PC are never counted.
   const ipSyncedRef = useRef(false);
@@ -384,6 +413,7 @@ function Dashboard() {
   }, [loading, videos]);
 
   const seenIdsRef = useRef(null);
+  const lastSeenRef = useRef(0);
   const interactedRef = useRef(false);
   useEffect(() => {
     const onGesture = () => { interactedRef.current = true; unlockAudio(); };
@@ -409,10 +439,27 @@ function Dashboard() {
     };
     const tick = async () => {
       try {
-        const [a, n] = await Promise.all([fetchRecentAnalytics(), fetchRecentNotifications()]);
+        const since = lastSeenRef.current;
+        const [a, n] = await Promise.all([fetchRecentAnalytics(since), fetchRecentNotifications(since)]);
         const rawRows = a.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setEvents(rawRows);
-        setNotifs(n.docs.map((d) => ({ id: d.id, ...d.data() })).sort((x, y) => tsOf(y) - tsOf(x)));
+        const notifRows = n.docs.map((d) => ({ id: d.id, ...d.data() }));
+        if (since) {
+          setEvents((prev) => {
+            const seen = new Set(prev.map((r) => r.id));
+            return [...rawRows.filter((r) => !seen.has(r.id)), ...prev].slice(0, 800);
+          });
+          setNotifs((prev) => {
+            const seen = new Set(prev.map((r) => r.id));
+            return [...notifRows.filter((r) => !seen.has(r.id)), ...prev]
+              .sort((x, y) => tsOf(y) - tsOf(x))
+              .slice(0, 120);
+          });
+        } else {
+          setEvents(rawRows);
+          setNotifs(notifRows.sort((x, y) => tsOf(y) - tsOf(x)));
+        }
+        const newest = rawRows.reduce((m, r) => Math.max(m, tsOf(r)), 0);
+        if (newest > lastSeenRef.current) lastSeenRef.current = newest;
         setRefreshedAt(new Date().toLocaleTimeString());
 
         const botIdsNow = computeBotIds(rawRows);
