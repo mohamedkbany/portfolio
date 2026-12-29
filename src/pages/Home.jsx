@@ -383,6 +383,15 @@ export default function Home({ ar: arPage = false }) {
   const [homeVids, setHomeVids] = useState(() => initialProcessed?.homeVids || []);
   const [homeBase, setHomeBase] = useState(() => initialProcessed?.home || []);
   const [shownSelection, setShownSelection] = useState(6);
+  const [narrowSelection, setNarrowSelection] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 650px)");
+    const sync = () => setNarrowSelection(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
   const [allRaw, setAllRaw] = useState(() => initialProcessed?.raw || []);
   const [library, setLibrary] = useState(() => initialProcessed?.all || []);
   const [logos, setLogos] = useState(() => getCachedLogos() || []);
@@ -730,7 +739,14 @@ export default function Home({ ar: arPage = false }) {
               {controlsFor(wideCard)}
             </div>
           )}
-          <div className="vid-strip vid-selection-grid">
+          <div
+            className="vid-strip vid-selection-grid"
+            style={{
+              display: "grid",
+              gridTemplateColumns: `repeat(${narrowSelection ? 2 : 3}, minmax(0, 1fr))`,
+              gap: narrowSelection ? 10 : 16,
+            }}
+          >
             {visibleCards.map((v) => (
               <div key={v.id} style={{ position: "relative" }}>
                 <button
