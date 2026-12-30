@@ -75,6 +75,9 @@ export default function Works({ ar = false, hub = false }) {
   const [savedOrder, setSavedOrder] = useState(() => initialParsed?.orderDoc || {});
   const [allRaw, setAllRaw] = useState(() => initialParsed?.raw || []);
   const [loading, setLoading] = useState(() => !initialParsed);
+  // A refused Firestore read (quota/429) is not an empty category. Keep whatever the
+  // page already has — the library inlined at build time — instead of blanking it.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [shown, setShown] = useState(PAGE_SIZE);
   const [playing, setPlaying] = useState(null);
   const [kind, setKind] = useState("short");
@@ -154,10 +157,21 @@ export default function Works({ ar = false, hub = false }) {
         setSavedOrder(p.orderDoc);
         setAllRaw(p.raw);
         setVideos(p.all);
+        setLoadFailed(false);
         const camp = getActiveCampaign();
         initClarity(p.siteConfig?.clarityId, { lang: ar ? "ar" : "en", section: cat, client: camp.clientTag || camp.utmCampaign || "" });
       })
-      .catch(() => {})
+      .catch(() => {
+        setLoadFailed(true);
+        // Never leave the page blank: fall back to the build-time copy of the library.
+        const snap = getCachedVideos();
+        if (snap && snap.length) {
+          const p = parseDocs(snap);
+          setSavedOrder(p.orderDoc);
+          setAllRaw(p.raw);
+          setVideos(p.all);
+        }
+      })
       .finally(() => setLoading(false));
   }
 
@@ -363,7 +377,7 @@ export default function Works({ ar = false, hub = false }) {
               cardEl
             );
           })}
-        {!loading && shownList.length === 0 && (
+        {!loading && !loadFailed && shownList.length === 0 && (
           <div className="empty-filter">
             <p className="hint">{t("No videos match this filter yet.", "لا توجد فيديوهات مطابقة لهذا الاختيار حالياً.")}</p>
             {activeSector && (
