@@ -80,12 +80,30 @@ function writeStorage(key, data) {
   } catch {}
 }
 
+// Every prerendered page carries the library inline (window.__MK_SNAPSHOT__), so a
+// cold visitor paints the real cards immediately and needs no network read at all.
+function readInlineSnapshot() {
+  try {
+    const snap = typeof window !== "undefined" ? window.__MK_SNAPSHOT__ : null;
+    if (!snap || !Array.isArray(snap.videos) || !snap.videos.length) return null;
+    return { data: snap.videos, at: typeof snap.at === "number" ? snap.at : Date.now() };
+  } catch {
+    return null;
+  }
+}
+
 export function getCachedVideos() {
   if (memVideos) return memVideos;
   const stored = readStorage(LS_VIDEOS);
   if (stored) {
     memVideos = stored.data;
     memVideosAt = stored.at || 0;
+    return memVideos;
+  }
+  const inline = readInlineSnapshot();
+  if (inline) {
+    memVideos = inline.data;
+    memVideosAt = inline.at;
     return memVideos;
   }
   return null;
