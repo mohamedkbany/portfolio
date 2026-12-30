@@ -339,9 +339,24 @@ function priorityFor(p) {
   return '0.8';
 }
 
+// The build-time copy of the video library is inlined into every page so a cold
+// visitor renders the real cards on the first paint, with zero Firestore reads.
+// Without it the client starts empty and any failed fetch leaves the page blank.
+function snapshotTag() {
+  try {
+    const raw = fs.readFileSync(path.join(DIST, 'data', 'videos.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.videos) || !parsed.videos.length) return '';
+    return `<script>window.__MK_SNAPSHOT__=${raw.replace(/<\//g, '<\\/')};</script>`;
+  } catch {
+    return '';
+  }
+}
+
 async function main() {
   const built = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
   fs.writeFileSync(path.join(DIST, 'app-shell.html'), built);
+  const SNAP = snapshotTag();
 
   let rendered = new Map();
   try {
@@ -354,6 +369,7 @@ async function main() {
     const body = rendered.get(page.path);
     let html = withHead(body || built, page);
     if (body) html = html.replace('</body>', LANG_GUARD + '\n</body>');
+    if (SNAP) html = html.replace('</head>', SNAP + '\n</head>');
     const file = outFile(page.path);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, html);
