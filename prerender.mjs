@@ -248,19 +248,39 @@ function headTags(page) {
 <meta name="twitter:image" content="${BASE}/portfolio-share-v1.jpg" />`;
 }
 
+function findAssetChunk(prefix) {
+  try {
+    const files = fs.readdirSync(path.join(DIST, 'assets'));
+    const hit = files.find((f) => f.startsWith(prefix + '-') && f.endsWith('.js'));
+    return hit ? `/assets/${hit}` : '';
+  } catch {
+    return '';
+  }
+}
+
+function routePreloadTag(pagePath, routeChunks) {
+  const href = /^\/(?:ar\/)?works(?:\/|$)/.test(pagePath)
+    ? routeChunks.works
+    : /^\/(?:ar\/)?industries\//.test(pagePath)
+      ? routeChunks.industry
+      : '';
+  return href ? `\n<link rel="modulepreload" crossorigin href="${href}" />` : '';
+}
+
 // Keep one title/description/canonical per route, whatever the page set itself.
-function withHead(html, page) {
+function withHead(html, page, routeChunks) {
   const cleaned = html
     .replace(/<title>[\s\S]*?<\/title>/i, '')
     .replace(/<meta name="description"[^>]*>/i, '')
     .replace(/<link rel="canonical"[^>]*>/gi, '')
     .replace(/<link rel="alternate"[^>]*>/gi, '')
     .replace(/<link[^>]*href="http:\/\/127\.0\.0\.1:[^"]*"[^>]*>/gi, '')
+    .replace(/<link rel="modulepreload"[^>]*href="\/assets\/(?:Works|IndustryPage)-[^"]*"[^>]*>/gi, '')
     .replace(/<link rel="stylesheet" as="style"([^>]*)>/gi, '<link rel="preload" as="style"$1>')
     .replace(/<meta (?:property|name)="(?:og|twitter):[^"]*"[^>]*>/gi, '')
     .replace(/<html[^>]*>/i, '');
   const lang = page.lang === 'ar' ? 'ar' : 'en';
-  return cleaned.replace('</head>', headTags(page) + '\n</head>')
+  return cleaned.replace('</head>', headTags(page) + routePreloadTag(page.path, routeChunks) + '\n</head>')
     .replace(/<!doctype html>/i, `<!doctype html>\n<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">`);
 }
 
@@ -270,23 +290,34 @@ const LANG_GUARD = `<script>(function(){try{var p=location.pathname,ar=p==='/ar'
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain', '.xml': 'application/xml', '.woff2': 'font/woff2' };
 
-function startServer() {
+function startServer(indexHtml) {
   const server = http.createServer((req, res) => {
     let rel = '/';
     try { rel = decodeURIComponent(new URL(req.url, 'http://local').pathname); } catch {}
     let file = path.join(DIST, rel);
+    let isFallback = false;
     try {
-      if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
-    } catch { file = path.join(DIST, 'index.html'); }
+      if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+        file = path.join(DIST, 'index.html');
+        isFallback = true;
+      }
+    } catch {
+      file = path.join(DIST, 'index.html');
+      isFallback = true;
+    }
     res.setHeader('Content-Type', MIME[path.extname(file).toLowerCase()] || 'application/octet-stream');
+    if (isFallback || file === path.join(DIST, 'index.html')) {
+      res.end(indexHtml);
+      return;
+    }
     fs.createReadStream(file).on('error', () => res.end()).pipe(res);
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port })));
 }
 
-async function renderRoutes() {
+async function renderRoutes(indexHtml) {
   const puppeteer = (await import('puppeteer-core')).default;
-  const { server, port } = await startServer();
+  const { server, port } = await startServer(indexHtml);
   const out = new Map();
   let browser;
   try {
@@ -357,19 +388,26 @@ async function main() {
   const built = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
   fs.writeFileSync(path.join(DIST, 'app-shell.html'), built);
   const SNAP = snapshotTag();
+  const routeChunks = {
+    works: findAssetChunk('Works'),
+    industry: findAssetChunk('IndustryPage'),
+  };
+  const renderShell = SNAP ? built.replace('</head>', SNAP + '\n</head>') : built;
 
   let rendered = new Map();
   try {
-    rendered = await renderRoutes();
+    rendered = await renderRoutes(renderShell);
   } catch (e) {
     console.warn('prerender skipped, writing plain shells:', e && e.message);
   }
 
   for (const page of pages) {
     const body = rendered.get(page.path);
-    let html = withHead(body || built, page);
+    let html = withHead(body || built, page, routeChunks);
     if (body) html = html.replace('</body>', LANG_GUARD + '\n</body>');
-    if (SNAP) html = html.replace('</head>', SNAP + '\n</head>');
+    if (SNAP && !html.includes('window.__MK_SNAPSHOT__')) {
+      html = html.replace('</head>', SNAP + '\n</head>');
+    }
     const file = outFile(page.path);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, html);

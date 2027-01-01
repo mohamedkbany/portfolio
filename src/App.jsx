@@ -1,15 +1,24 @@
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from "react-router-dom";
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, createElement, lazy, useEffect, useState } from "react";
 import { ADMIN_EMAIL } from "./firebase-meta";
 import Home from "./pages/Home";
 import pageMetadata from "./page-metadata.json";
 import { consumeOwnerRedirect, startOwnerAutoSignIn } from "./ownerTools";
 import { startHeartbeat, startSessionClock, startScrollTracking, setTrackingOptOut, trackWhatsappClick, trackRouteChange, setOwnerAuthRef } from "./analytics";
+import { getPreloadedWorks, getPreloadedIndustry } from "./routePreload";
 
-const Works = lazy(() => import("./pages/Works"));
-const IndustryPage = lazy(() => import("./pages/IndustryPage"));
+const LazyWorks = lazy(() => import("./pages/Works"));
+const LazyIndustryPage = lazy(() => import("./pages/IndustryPage"));
 const Admin = lazy(() => import("./pages/Admin"));
 const OwnerNotifications = lazy(() => import("./OwnerNotifications"));
+
+function WorksRoute(props) {
+  return createElement(getPreloadedWorks() || LazyWorks, props);
+}
+
+function IndustryRoute(props) {
+  return createElement(getPreloadedIndustry() || LazyIndustryPage, props);
+}
 
 const WA = "https://wa.me/201025510624?text=Hello!%20I'm%20interested%20in%20professional%20video%20editing%20services.";
 
@@ -159,10 +168,15 @@ export function AdminPill() {
   );
 }
 
+function normalizePath(p) {
+  return p && p.length > 1 ? p.replace(/\/+$/, "") : p || "/";
+}
+
 function PageMetadata() {
   const { pathname, search } = useLocation();
   useEffect(() => {
-    const m = pageMetadata.find((p) => p.path === pathname);
+    const cleanPath = normalizePath(pathname);
+    const m = pageMetadata.find((p) => p.path === cleanPath);
     if (m) {
       document.title = m.title;
       const enPath = m.lang === "en" ? m.path : m.alt;
@@ -172,19 +186,19 @@ function PageMetadata() {
         "og:locale": m.lang === "ar" ? "ar_AR" : "en_US",
         "og:title": m.title,
         "og:description": m.description,
-        "og:url": location.origin + pathname,
+        "og:url": location.origin + cleanPath,
         "twitter:title": m.title,
         "twitter:description": m.description,
       };
       Object.entries(content).forEach(([key, value]) =>
         document.querySelector(`meta[name="${key}"],meta[property="${key}"]`)?.setAttribute("content", value)
       );
-      document.querySelector('link[rel="canonical"]')?.setAttribute("href", location.origin + pathname);
+      document.querySelector('link[rel="canonical"]')?.setAttribute("href", location.origin + cleanPath);
       document.querySelector('link[rel="alternate"][hreflang="en"]')?.setAttribute("href", location.origin + enPath);
       document.querySelector('link[rel="alternate"][hreflang="ar"]')?.setAttribute("href", location.origin + arPath);
       document.querySelector('link[rel="alternate"][hreflang="x-default"]')?.setAttribute("href", location.origin + enPath);
     }
-    trackRouteChange(pathname + (search || ""), m ? m.title : document.title);
+    trackRouteChange(cleanPath + (search || ""), m ? m.title : document.title);
   }, [pathname, search]);
   return null;
 }
@@ -212,8 +226,9 @@ function ArabicRedirect() {
   const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
   useEffect(() => {
-    if (pathname === "/ar" || pathname.startsWith("/ar/")) return;
-    const to = AR_PATHS[pathname];
+    const cleanPath = normalizePath(pathname);
+    if (cleanPath === "/ar" || cleanPath.startsWith("/ar/")) return;
+    const to = AR_PATHS[cleanPath];
     if (!to) return;
     let saved = null;
     try { saved = localStorage.getItem("mk_language"); } catch {}
@@ -336,12 +351,12 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<><main><Home /></main><WhatsAppFloat /><AdminPill /></>} />
                 <Route path="/ar" element={<><main><Home ar /></main><WhatsAppFloat /><AdminPill /></>} />
-                <Route path="/works" element={<><Works hub /><WhatsAppFloat /><AdminPill /></>} />
-                <Route path="/ar/works" element={<><Works hub ar /><WhatsAppFloat /><AdminPill /></>} />
-                <Route path="/works/:cat" element={<><Works /><WhatsAppFloat /><AdminPill /></>} />
-                <Route path="/ar/works/:cat" element={<><Works ar /><WhatsAppFloat /><AdminPill /></>} />
-                <Route path="/industries/:sector" element={<><IndustryPage /><WhatsAppFloat /><AdminPill /></>} />
-                <Route path="/ar/industries/:sector" element={<><IndustryPage ar /><WhatsAppFloat /><AdminPill /></>} />
+                <Route path="/works" element={<><WorksRoute hub /><WhatsAppFloat /><AdminPill /></>} />
+                <Route path="/ar/works" element={<><WorksRoute hub ar /><WhatsAppFloat /><AdminPill /></>} />
+                <Route path="/works/:cat" element={<><WorksRoute /><WhatsAppFloat /><AdminPill /></>} />
+                <Route path="/ar/works/:cat" element={<><WorksRoute ar /><WhatsAppFloat /><AdminPill /></>} />
+                <Route path="/industries/:sector" element={<><IndustryRoute /><WhatsAppFloat /><AdminPill /></>} />
+                <Route path="/ar/industries/:sector" element={<><IndustryRoute ar /><WhatsAppFloat /><AdminPill /></>} />
               </Routes>
             }
           />

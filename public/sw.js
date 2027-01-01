@@ -1,4 +1,4 @@
-const CACHE = "kbany-pwa-v2";
+const CACHE = "kbany-pwa-v3";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -21,10 +21,12 @@ self.addEventListener("fetch", (e) => {
     // Network-first for pages so updates show immediately
     e.respondWith(
       fetch(e.request).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put("/", copy));
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy));
+        }
         return res;
-      }).catch(() => caches.match("/").then((r) => r || caches.match(e.request)))
+      }).catch(() => caches.match(e.request).then((r) => r || caches.match("/")))
     );
     return;
   }

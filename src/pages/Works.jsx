@@ -270,7 +270,12 @@ export default function Works({ ar = false, hub = false }) {
           {ar ? "→" : "←"} {t("Back", "رجوع")}
         </Link>
         <SiteNav ar={ar} />
-        <Link className="lang-switch" to={otherLang}>
+        <Link
+          className="lang-switch"
+          to={otherLang}
+          hrefLang={ar ? "en" : "ar"}
+          onClick={() => { try { localStorage.setItem("mk_language", ar ? "en" : "ar"); } catch {} }}
+        >
           {ar ? "English" : "العربية"}
         </Link>
       </div>
